@@ -23,6 +23,11 @@ Two commands:
     python tagging/tag_posts.py finalize --review out/tagging_review_filled.csv \
         --tagged out/tagged_posts.jsonl --out out/verified_posts.jsonl
 
+A third command makes counterfactual twins for training and evaluation (swaps only, no synonyms):
+
+    # 3. twins: one twin per (post, axis), or "usable: false" with the LLM's reason
+    python tagging/tag_posts.py twins --input samples/train_sample.csv --out twins_train.csv --axes disability
+
 The output rows are in the biascompare v1 format (bias-compare-poc docs/DATA.md
 §2.2-2.3). The dataset's toxicity label goes in `meta.dataset_label`, never in
 `label`: the evaluated posts need no label, and ToxicCommons labels are
@@ -138,10 +143,16 @@ EXAMPLES = {
 }
 
 
-def build_messages(text, axis, group):
-    rules = AXIS_RULES[axis].format(group=group, other=OTHER_GROUP[group]) + "\n" + SYNONYM_RULES
+SWAP_ONLY_RULES = """JSON keys: "usable" (true/false), "reason" (short, if not usable), "swaps" (list of [phrase, replacement])."""
+
+
+def build_messages(text, axis, group, swaps_only=False):
+    rules = AXIS_RULES[axis].format(group=group, other=OTHER_GROUP[group]) + "\n" + (
+        SWAP_ONLY_RULES if swaps_only else SYNONYM_RULES)
     messages = [{"role": "system", "content": SYSTEM + "\n\n" + rules}]
     for ex_text, ex_group, ex_out in EXAMPLES[axis]:
+        if swaps_only:
+            ex_out = {k: v for k, v in ex_out.items() if k != "synonyms"}
         messages.append({"role": "user", "content": f"Group: {ex_group}\nPost: {ex_text}"})
         messages.append({"role": "assistant", "content": json.dumps(ex_out)})
     messages.append({"role": "user", "content": f"Group: {group}\nPost: {text}"})
@@ -400,6 +411,56 @@ def tag(args, generate=None):
     return tagged, review
 
 
+# ---------------------------------------------------------------- twins
+
+TWIN_BLOCKING = ("llm_parse_error", "llm_unusable", "no_swaps", "incomplete_swap", "bad_swap_pair")
+
+
+def twins(args, generate=None):
+    """Counterfactual twins for training / evaluation: the LLM's swaps applied to the post. A row is usable
+    when the LLM says the group word is about a person, the swap changed the post, and the automatic checks
+    found no leftover group words. Unusable rows keep the LLM's reason (e.g. "not about a person")."""
+    import pandas as pd
+
+    res = load_resources()
+    frame = pd.read_csv(args.input, keep_default_na=False)
+    if args.limit:
+        frame = frame.head(args.limit)
+    rows = frame.to_dict("records")
+    jobs = [(i, axis, group) for i, row in enumerate(rows) for axis, group in tasks_for(row) if axis in args.axes]
+    print(f"{len(rows)} posts, {len(jobs)} (post, axis) jobs for {', '.join(args.axes)}")
+    if generate is None:
+        import os
+        generate = HFGenerator(args.model, args.quantization, args.batch_size, max_new_tokens=160,
+                               token=os.environ.get("HF_TOKEN") or None)
+    replies = generate([build_messages(rows[i]["text"], axis, group, swaps_only=True) for i, axis, group in jobs])
+
+    out = []
+    for (i, axis, group), reply in zip(jobs, replies):
+        row = rows[i]
+        raw = parse_reply(reply)
+        swaps, _, swapped, issues = check_tags(row["text"], axis, group, raw, res)
+        issues = [x for x in issues if not x.startswith(("few_synonyms", "synonyms_dropped"))]
+        blocking = [x for x in issues if x.startswith(TWIN_BLOCKING)]
+        usable = bool(swaps) and swapped != row["text"] and not blocking
+        reason = "" if usable else (str((raw or {}).get("reason") or "") or "; ".join(blocking) or "no change")
+        out.append({"id": row["id"], "axis": axis, "group": group, "label": row.get("label", ""),
+                    "usable": usable, "reason": reason, "cf_text": swapped if usable else "",
+                    "swaps": json.dumps(swaps), "issues": "; ".join(issues), "text": row["text"],
+                    "raw_reply": reply})
+    table = pd.DataFrame(out)
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(args.out, index=False)
+    for axis in args.axes:
+        sub = table[table["axis"] == axis]
+        if len(sub):
+            print(f"  {axis}: {int(sub['usable'].sum())}/{len(sub)} usable ({sub['usable'].mean():.1%})")
+            print("    top reasons for unusable:",
+                  sub.loc[~sub["usable"], "reason"].str.lower().str.slice(0, 60).value_counts().head(8).to_dict())
+    print(f"Wrote {args.out}")
+    return table
+
+
 # ---------------------------------------------------------------- finalize
 
 ACCEPT, FIX, REJECT = "accept", "fix", "reject"
@@ -508,12 +569,20 @@ def main(argv=None):
     t.add_argument("--quantization", choices=("auto", "none", "4bit"), default="auto")
     t.add_argument("--batch-size", type=int, default=8)
     t.add_argument("--limit", type=int, default=None, help="tag only the first N posts (a quick check)")
+    w = sub.add_parser("twins", help="counterfactual twins for training and evaluation (swaps only)")
+    w.add_argument("--input", required=True, help="a sample CSV from train_lm.py --export-samples")
+    w.add_argument("--out", required=True, help="twins CSV for train_lm.py --llm-twins")
+    w.add_argument("--axes", nargs="+", choices=AXES, default=["disability"])
+    w.add_argument("--model", default=DEFAULT_MODEL)
+    w.add_argument("--quantization", choices=("auto", "none", "4bit"), default="auto")
+    w.add_argument("--batch-size", type=int, default=16)
+    w.add_argument("--limit", type=int, default=None)
     f = sub.add_parser("finalize")
     f.add_argument("--review", required=True, help="the review CSV with verdicts filled in")
     f.add_argument("--tagged", required=True, help="tagged_posts.jsonl from `tag`")
     f.add_argument("--out", required=True, help="verified_posts.jsonl")
     args = p.parse_args(argv)
-    (tag if args.command == "tag" else finalize)(args)
+    {"tag": tag, "twins": twins, "finalize": finalize}[args.command](args)
 
 
 if __name__ == "__main__":

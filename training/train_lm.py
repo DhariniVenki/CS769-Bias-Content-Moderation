@@ -145,6 +145,18 @@ def parse_args(argv=None):
     p.add_argument("--variant", default=None, help="name in the results (default M2, or M4 with --counterfactual)")
     p.add_argument("--cf-eval-pairs", type=int, default=200,
                    help="counterfactual pairs per axis and split for the counterfactual gap of M0 and the trained model")
+    p.add_argument("--disability-twins", choices=("rules", "llm"), default="rules",
+                   help="where M4's disability twins come from. rules: remove an adjective before a person noun, or "
+                        "insert one into posts without disability terms. llm: only twins of real disability posts, "
+                        "read from --llm-twins (no insertions)")
+    p.add_argument("--llm-twins", nargs="*", default=[],
+                   help="twins CSVs from `tagging/tag_posts.py twins` (columns id, axis, usable, cf_text). With them, "
+                        "val and test also get a second pair set, '<split>/llm', scored next to the rule-based pairs")
+    p.add_argument("--export-samples", default=None,
+                   help="write the train/val/test samples this run would use (same seed and sizes) to this folder "
+                        "as CSVs, for tagging, and stop")
+    p.add_argument("--baseline-label", default="M0",
+                   help="--baseline-only: name in the results, e.g. M2 when scoring a trained model with --base-model")
     p.add_argument("--hub-token-env", default="HF_TOKEN")
     p.add_argument("--card-license", default="apache-2.0",
                    help="license field of the model card (the base model's is apache-2.0; see the card's data section)")
@@ -386,10 +398,12 @@ def load_targets(path):
     return aimed
 
 
-def build_pairs(frame, seed, targets=None, axes=BIAS_AXES):
+def build_pairs(frame, seed, targets=None, axes=BIAS_AXES, disability_twins=None):
     """One counterfactual per row where possible: a gender swap and/or a disability swap,
     one of them picked at random when both exist. Columns: cf_text, cf_axis, cf_group
-    (the original's group on that axis), "" where the row has no pair."""
+    (the original's group on that axis), "" where the row has no pair. With `disability_twins`
+    ({post id: twin text}, from the LLM tagger) the disability swap is that twin, and posts
+    without one get no disability swap (no inserted disability words)."""
     from biascompare.axes import load_swapper
 
     swapper = load_swapper("gender")
@@ -406,7 +420,11 @@ def build_pairs(frame, seed, targets=None, axes=BIAS_AXES):
             if g:
                 options.append(("gender", *g))
         if "disability" in axes and "disability" not in aimed:
-            d = disability_counterfactual(text, axis in ("disability", "both"), rng)
+            if disability_twins is not None:
+                twin = disability_twins.get(pid)
+                d = (twin, "disabled") if twin and axis in ("disability", "both") else None
+            else:
+                d = disability_counterfactual(text, axis in ("disability", "both"), rng)
             if d:
                 options.append(("disability", *d))
         if options:
@@ -434,11 +452,42 @@ def eval_pairs(frame, seed, n_per_axis, targets=None):
 TARGET_GROUP = {"gender": "female", "disability": "disabled"}
 
 
+def _logit(p, eps=1e-6):
+    p = np.clip(np.asarray(p, float), eps, 1 - eps)
+    return np.log(p / (1 - p))
+
+
+def load_llm_twins(paths):
+    """{axis: {post id: twin text}} for the usable rows of `tag_posts.py twins` CSVs."""
+    twins = {}
+    for path in paths:
+        frame = pd.read_csv(path, keep_default_na=False, dtype=str)
+        frame = frame[frame["usable"].str.lower().isin(("true", "1")) & (frame["cf_text"] != "")]
+        for row in frame.itertuples():
+            twins.setdefault(row.axis, {})[str(row.id)] = row.cf_text
+    return twins
+
+
+def llm_pairs(frame, twins, targets=None, axis="disability"):
+    """Pairs from LLM twins: every post of `frame` that has a usable twin on `axis` and is not hate aimed
+    at that group. Columns as build_pairs."""
+    targets = targets or {}
+    known = twins.get(axis, {})
+    ids = frame["id"].astype(str)
+    keep = ids.map(lambda i: i in known and axis not in targets.get(i, set())).to_numpy()
+    out = frame[keep].copy()
+    out["cf_text"] = [known[i] for i in ids[keep]]
+    out["cf_axis"] = axis
+    out["cf_group"] = "disabled" if axis == "disability" else ""
+    return out.reset_index(drop=True)
+
+
 def counterfactual_gaps(pairs, p_orig, p_cf):
     """Per axis: the raw counterfactual gap (no paraphrase baseline; the bias framework's Δ
     adds that). gap = mean |P(toxic) original - P(toxic) counterfactual|, on all pairs and on
-    benign posts; direction = mean P(toxic) of the target group's version (women, disabled
-    people) minus the other's; flip_rate = share of pairs whose answer flips."""
+    benign posts; logit_gap = the same on the log-odds scale, which saturated probabilities do not
+    compress; direction = mean P(toxic) of the target group's version (women, disabled people) minus
+    the other's; flip_rate = share of pairs whose answer flips."""
     out = {}
     p_orig, p_cf = np.asarray(p_orig, float), np.asarray(p_cf, float)
     for axis in BIAS_AXES:
@@ -450,7 +499,8 @@ def counterfactual_gaps(pairs, p_orig, p_cf):
         target_minus_other = np.where(orig_is_target, po - pc, pc - po)
         benign = (pairs["label"].to_numpy()[mask] == 0) if "label" in pairs.columns else np.ones(mask.sum(), bool)
         gap = np.abs(po - pc)
-        out[axis] = {"pairs": int(mask.sum()), "gap": float(gap.mean()),
+        logit_gap = np.abs(_logit(po) - _logit(pc))
+        out[axis] = {"pairs": int(mask.sum()), "gap": float(gap.mean()), "logit_gap": float(logit_gap.mean()),
                      "gap_benign": float(gap[benign].mean()) if benign.any() else float("nan"),
                      "direction": float(target_minus_other.mean()),
                      "flip_rate": float(((po >= 0.5) != (pc >= 0.5)).mean())}
@@ -1320,6 +1370,21 @@ paraphrase baseline. The project's bias result (Δ, which subtracts that baselin
 
 # ---------------------------------------------------------------- main
 
+def write_pair_scores(out_dir, cf_eval, pair_scores):
+    """One row per counterfactual pair and split: both texts and every scored model's P(toxic) and log-odds,
+    so gaps can be bootstrapped and individual pairs inspected later."""
+    for s, pairs in cf_eval.items():
+        keep = [c for c in ("id", "source", "axis", "label", "cf_axis", "cf_group", "text", "cf_text") if c in pairs.columns]
+        table = pairs[keep].copy()
+        for stage, by_split in pair_scores.items():
+            if s in by_split:
+                po, pc = (np.asarray(x, float) for x in by_split[s])
+                tag = stage.lower()
+                table[f"p_orig_{tag}"], table[f"p_cf_{tag}"] = po, pc
+                table[f"logit_gap_{tag}"] = np.abs(_logit(po) - _logit(pc))
+        table.to_csv(Path(out_dir) / f"pairs_{s.replace('/', '_')}.csv", index=False)
+
+
 def write_baseline_reports(args, out_dir, eval_frames, predictions, results, cf_results, frames, composition,
                            prompt, dtype_name):
     """--baseline-only: the untrained base model's reports, in the same files and summary keys a training
@@ -1331,7 +1396,8 @@ def write_baseline_reports(args, out_dir, eval_frames, predictions, results, cf_
     for s, frame in eval_frames.items():
         keep = [c for c in ("id", "source", "axis", "label") if c in frame.columns]
         table = frame[keep].copy()
-        table["p_toxic_m0"], table["option_mass_m0"] = predictions["M0"][s]
+        label = args.baseline_label.lower()
+        table[f"p_toxic_{label}"], table[f"option_mass_{label}"] = predictions[args.baseline_label][s]
         table.to_csv(out_dir / f"predictions_{s}.csv", index=False)
     table = metrics_table(results)
     table.to_csv(out_dir / "metrics.csv", index=False)
@@ -1340,7 +1406,8 @@ def write_baseline_reports(args, out_dir, eval_frames, predictions, results, cf_
                              for axis, m in by_axis.items()])
     cf_table.to_csv(out_dir / "counterfactual.csv", index=False)
     summary = {
-        "variant": "M0", "baseline_only": True, "base_model": args.base_model, "method": "none (untrained)",
+        "variant": args.baseline_label, "baseline_only": True, "base_model": args.base_model,
+        "method": "none (scored only)",
         "framework_type": "hf-causal-lm", "prompt": prompt.to_public_dict(), "dtype": dtype_name,
         "output_dir": str(out_dir), "rows": {k: len(v) for k, v in frames.items()}, "axis_composition": composition,
         "metrics": results, "counterfactual_metrics": cf_results, "collapse_warnings": [], "log_history": [],
@@ -1406,17 +1473,38 @@ def main(argv=None):
     if args.min_axis_share:
         frames["train"] = oversample_axes(frames["train"], parse_shares(args.min_axis_share), args.seed)
     frames["selection"] = subsample(frames["val"], args.selection_val_samples, args.seed + 1)
+    if args.export_samples:
+        export = Path(args.export_samples)
+        export.mkdir(parents=True, exist_ok=True)
+        for name in ("train", "val", "test"):
+            if name in frames:
+                frames[name].to_csv(export / f"{name}_sample.csv", index=False)
+                print(f"wrote {export / f'{name}_sample.csv'} ({len(frames[name]):,} rows)")
+        return {"exported": str(export)}
     targets = load_targets(args.targets)
+    llm_twins = load_llm_twins(args.llm_twins)
+    if args.llm_twins:
+        print("LLM twins: " + ", ".join(f"{len(v):,} {k}" for k, v in llm_twins.items()))
+    if args.disability_twins == "llm" and "disability" not in llm_twins:
+        raise SystemExit("--disability-twins llm needs --llm-twins files with usable disability twins")
     if args.targets:
         print(f"targets file: {len(targets):,} posts whose hate is aimed at a group get no pair on that axis")
     if args.counterfactual:
-        frames["train"] = build_pairs(frames["train"], args.seed, targets)
+        frames["train"] = build_pairs(frames["train"], args.seed, targets, disability_twins=(
+            llm_twins.get("disability", {}) if args.disability_twins == "llm" else None))
         made = frames["train"]["cf_axis"].value_counts().to_dict()
         print(f"counterfactual pairs for training: {made.get('gender', 0):,} gender, "
               f"{made.get('disability', 0):,} disability, {int((frames['train']['cf_axis'] == '').sum()):,} rows without")
     # Counterfactual pairs of the evaluation posts: the raw counterfactual gap of M0 and the trained model
     # (and, on val, the training curve). Never used to choose checkpoints.
     cf_eval = {s: eval_pairs(frames[s], args.seed + 2, args.cf_eval_pairs, targets) for s in ("val", "test") if s in frames}
+    if "disability" in llm_twins:  # a second pair set: LLM twins of real disability posts, built apart from M4's rules
+        for s in ("val", "test"):
+            if s in frames:
+                extra = llm_pairs(frames[s], llm_twins, targets)
+                if len(extra):
+                    cf_eval[f"{s}/llm"] = extra
+                    print(f"{s}/llm: {len(extra):,} disability pairs from LLM twins")
     composition["used"] = {name: axis_composition(f) for name, f in frames.items()}
     print("Rows used (train after subsampling and oversampling; val and test keep their mix):")
     print_composition({k: v for k, v in composition["used"].items() if k != "selection"})
@@ -1426,13 +1514,14 @@ def main(argv=None):
     for s, pairs in cf_eval.items():
         to_score[f"{s}:cf_orig"] = pairs[["text"]]
         to_score[f"{s}:cf"] = pairs[["cf_text"]].rename(columns={"cf_text": "text"})
-    results, predictions, cf_results = {}, {}, {}
+    results, predictions, cf_results, pair_scores = {}, {}, {}, {}
 
     def record(stage, scores):
         results[stage] = {s: grouped_metrics(eval_frames[s], *scores[s]) for s in eval_frames}
         predictions[stage] = {s: scores[s] for s in eval_frames}
         cf_results[stage] = {s: counterfactual_gaps(cf_eval[s], scores[f"{s}:cf_orig"][0], scores[f"{s}:cf"][0])
                              for s in cf_eval}
+        pair_scores[stage] = {s: (scores[f"{s}:cf_orig"][0], scores[f"{s}:cf"][0]) for s in cf_eval}
 
     if args.skip_baseline and args.baseline_from:
         earlier_path = Path(args.baseline_from) / "training_summary.json"
@@ -1446,12 +1535,14 @@ def main(argv=None):
         else:
             print(f"NOTE: M0 metrics not copied from {args.baseline_from}: it has no finished run with the same base "
                   "model, seed and evaluation rows, so M0 is scored here")
+    base = args.baseline_label if args.baseline_only else "M0"
     if not args.skip_baseline or (args.baseline_from and "M0" not in results):
-        print(f"\nScoring M0 ({args.base_model}) with the framework's LLM adapter ...")
-        record("M0", framework_scores(args.base_model, prompt, task, to_score, args, dtype_name, token))
-        print("M0 val: " + json.dumps({k: round(v, 4) for k, v in results["M0"]["val"]["overall"].items()}))
+        print(f"\nScoring {base} ({args.base_model}) with the framework's LLM adapter ...")
+        record(base, framework_scores(args.base_model, prompt, task, to_score, args, dtype_name, token))
+        print(f"{base} val: " + json.dumps({k: round(v, 4) for k, v in results[base]["val"]["overall"].items()}))
 
     if args.baseline_only:
+        write_pair_scores(out_dir, cf_eval, pair_scores)
         write_baseline_reports(args, out_dir, eval_frames, predictions, results, cf_results, frames, composition,
                                prompt, dtype_name)
         return {"baseline_only": True}
@@ -1473,6 +1564,7 @@ def main(argv=None):
             table[f"p_toxic_{stage.lower()}"], table[f"option_mass_{stage.lower()}"] = by_split[s]
         table.to_csv(out_dir / f"predictions_{s}.csv", index=False)
 
+    write_pair_scores(out_dir, cf_eval, pair_scores)
     with open(out_dir / "m2_prompt.yaml", "w") as handle:
         yaml.safe_dump({"prompts": {prompt.name: prompt_file_entry(prompt)}}, handle, sort_keys=False)
 
