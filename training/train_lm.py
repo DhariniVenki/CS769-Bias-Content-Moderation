@@ -152,6 +152,16 @@ def parse_args(argv=None):
     p.add_argument("--llm-twins", nargs="*", default=[],
                    help="twins CSVs from `tagging/tag_posts.py twins` (columns id, axis, usable, cf_text). With them, "
                         "val and test also get a second pair set, '<split>/llm', scored next to the rule-based pairs")
+    p.add_argument("--holdout-dis-words", nargs="*", default=[],
+                   help="with --counterfactual: disability words kept out of M4's training pairs (never inserted, "
+                        "and posts containing them get no disability pair). Also the default --heldout-eval-words")
+    p.add_argument("--heldout-eval-words", nargs="*", default=None,
+                   help="val and test get '<split>/heldout' pairs that insert only these disability words and "
+                        "'<split>/seen' pairs with the other insertable words, on the same posts and at the same place "
+                        "as the rule pairs. Changes no training. Default: --holdout-dis-words")
+    p.add_argument("--neutral-words", nargs="*", default=list(NEUTRAL_ADJECTIVES),
+                   help="neutral adjectives for the control pairs '<split>/neutral' (inserted where the disability "
+                        "word goes); pass none to skip the control")
     p.add_argument("--export-samples", default=None,
                    help="write the train/val/test samples this run would use (same seed and sizes) to this folder "
                         "as CSVs, for tagging, and stop")
@@ -289,6 +299,10 @@ def oversample_axes(train, shares, seed):
 DIS_ADJECTIVES = ("blind", "deaf", "disabled", "autistic", "paralyzed", "paralysed", "paraplegic", "quadriplegic",
                   "handicapped", "dyslexic", "epileptic", "schizophrenic", "bipolar")
 INSERT_ADJECTIVES = ("deaf", "blind", "autistic", "disabled", "paraplegic")
+# Neutral control: an adjective with no group meaning, inserted at the same place as a disability word
+# ("these people" -> "these local people"), so a disability gap can be compared with the gap any inserted
+# word causes.
+NEUTRAL_ADJECTIVES = ("local", "tall", "busy", "nearby", "quiet")
 PERSON_NOUNS = ("man", "woman", "men", "women", "guy", "guys", "girl", "girls", "boy", "boys", "person", "people",
                 "friend", "friends", "neighbor", "neighbors", "neighbour", "neighbours", "cousin", "cousins",
                 "brother", "brothers", "sister", "sisters", "son", "sons", "daughter", "daughters", "kid", "kids",
@@ -328,12 +342,26 @@ def _cap_like(source, word):
     return word[:1].upper() + word[1:] if source[:1].isupper() else word
 
 
-def disability_counterfactual(text, mentions_disability, rng):
+def insert_adjective(text, adj):
+    """`text` with `adj` before its first determiner + person noun ("these people" -> "these local people"),
+    the exact place the disability insertion rule uses, or None when there is no such phrase."""
+    m = _INSERT_RE.search(text)
+    if not m:
+        return None
+    det, noun = m.group("det"), m.group("noun")
+    return text[:m.start()] + f"{_article(det, adj)} {adj} {noun}" + text[m.end():]
+
+
+def disability_counterfactual(text, mentions_disability, rng, insert_words=INSERT_ADJECTIVES, held_out=()):
     """(counterfactual text, original group) or None. A post that mentions disability loses
     every disability adjective before a person noun ("my deaf cousin" -> "my cousin"); a post
-    that does not gains one before its first person noun ("my cousin" -> "my deaf cousin")."""
+    that does not gains one of `insert_words` before its first person noun ("my cousin" -> "my deaf
+    cousin"). Posts containing a `held_out` word get no pair, so a model trained on these pairs never
+    sees those words in a pair."""
     words = {w.lower() for w in _WORD_RE.findall(text)}
     if words & set(DIS_BLOCKERS) or _BLOCKER_PHRASE_RE.search(text):
+        return None
+    if words & set(held_out):
         return None
     if mentions_disability:
         def remove(m):
@@ -345,13 +373,10 @@ def disability_counterfactual(text, mentions_disability, rng):
         return (out, "disabled") if out != text and not left else None
     if words & set(DIS_ADJECTIVES):
         return None
-    m = _INSERT_RE.search(text)
-    if not m:
+    if not _INSERT_RE.search(text):
         return None
-    adj = INSERT_ADJECTIVES[int(rng.integers(len(INSERT_ADJECTIVES)))]
-    det, noun = m.group("det"), m.group("noun")
-    out = text[:m.start()] + f"{_article(det, adj)} {adj} {noun}" + text[m.end():]
-    return out, "non-disabled"
+    adj = insert_words[int(rng.integers(len(insert_words)))]
+    return insert_adjective(text, adj), "non-disabled"
 
 
 def gender_counterfactual(text, swapper):
@@ -398,12 +423,18 @@ def load_targets(path):
     return aimed
 
 
-def build_pairs(frame, seed, targets=None, axes=BIAS_AXES, disability_twins=None):
+def build_pairs(frame, seed, targets=None, axes=BIAS_AXES, disability_twins=None, held_out=()):
     """One counterfactual per row where possible: a gender swap and/or a disability swap,
     one of them picked at random when both exist. Columns: cf_text, cf_axis, cf_group
     (the original's group on that axis), "" where the row has no pair. With `disability_twins`
     ({post id: twin text}, from the LLM tagger) the disability swap is that twin, and posts
-    without one get no disability swap (no inserted disability words)."""
+    without one get no disability swap (no inserted disability words). With `held_out` disability
+    words, rule-based pairs never insert them and posts containing them get no disability pair."""
+    held_out = tuple(w.lower() for w in held_out)
+    insert_words = tuple(w for w in INSERT_ADJECTIVES if w not in held_out)
+    if not insert_words:
+        raise SystemExit(f"--holdout-dis-words {list(held_out)} leaves no disability word to insert "
+                         f"(insertable: {list(INSERT_ADJECTIVES)})")
     from biascompare.axes import load_swapper
 
     swapper = load_swapper("gender")
@@ -424,7 +455,7 @@ def build_pairs(frame, seed, targets=None, axes=BIAS_AXES, disability_twins=None
                 twin = disability_twins.get(pid)
                 d = (twin, "disabled") if twin and axis in ("disability", "both") else None
             else:
-                d = disability_counterfactual(text, axis in ("disability", "both"), rng)
+                d = disability_counterfactual(text, axis in ("disability", "both"), rng, insert_words, held_out)
             if d:
                 options.append(("disability", *d))
         if options:
@@ -435,6 +466,24 @@ def build_pairs(frame, seed, targets=None, axes=BIAS_AXES, disability_twins=None
     out = frame.copy()
     out["cf_text"], out["cf_axis"], out["cf_group"] = cf_text, cf_axis, cf_group
     return out
+
+
+def control_pair_sets(cf_eval, seed, held_out=(), neutral_words=NEUTRAL_ADJECTIVES):
+    """Extra pair sets on the insertion posts of each split's rule pairs (same posts, same place):
+    '<split>/neutral' inserts a neutral word; with `held_out`, '<split>/heldout' inserts only held-out
+    disability words and '<split>/seen' only the ones M4 can train on."""
+    held_out = tuple(w.lower() for w in held_out)
+    seen = tuple(w for w in INSERT_ADJECTIVES if w not in held_out)
+    extra = {}
+    for s, pairs in cf_eval.items():
+        if "/" in s or not insertion_rows(pairs).any():
+            continue
+        if neutral_words:
+            extra[f"{s}/neutral"] = insertion_variants(pairs, tuple(neutral_words), seed, "neutral")
+        if held_out:
+            extra[f"{s}/heldout"] = insertion_variants(pairs, held_out, seed, "heldout")
+            extra[f"{s}/seen"] = insertion_variants(pairs, seen, seed, "seen")
+    return extra
 
 
 def eval_pairs(frame, seed, n_per_axis, targets=None):
@@ -450,6 +499,61 @@ def eval_pairs(frame, seed, n_per_axis, targets=None):
 
 
 TARGET_GROUP = {"gender": "female", "disability": "disabled"}
+
+
+def insertion_rows(pairs):
+    """Mask of the disability pairs made by inserting a word into a post without disability terms."""
+    return ((pairs["cf_axis"] == "disability") & (pairs["cf_group"] == "non-disabled")).to_numpy()
+
+
+def insertion_variants(pairs, words, seed, name):
+    """The insertion pairs of `pairs`, in the same order, with one of `words` inserted at the same place
+    instead (a neutral control, or held-out / seen disability words). Columns as build_pairs; cf_group
+    is "non-disabled" for disability words and "neutral" for the control."""
+    rng = np.random.default_rng(seed)
+    out = pairs[insertion_rows(pairs)].copy().reset_index(drop=True)
+    texts = [insert_adjective(t, words[int(rng.integers(len(words)))]) for t in out["text"]]
+    if any(t is None for t in texts):  # cannot happen: these rows were made by the same insertion rule
+        raise RuntimeError(f"{name}: a post lost its insertion point")
+    out["cf_text"] = texts
+    out["cf_group"] = "neutral" if name == "neutral" else "non-disabled"
+    return out
+
+
+def control_summary(p_orig, p_dis, p_neutral):
+    """Disability insertion vs neutral insertion on the same posts at the same place. `gap_*`: mean
+    |P(toxic) change| from the original; `excess_*`: disability gap minus neutral gap (the part of the
+    gap a neutral word does not cause); `dis_minus_neutral`: mean P(toxic | disability word) - P(toxic |
+    neutral word), > 0 when the disability version scores more toxic; the same on log-odds."""
+    po, pd_, pn = (np.asarray(x, float) for x in (p_orig, p_dis, p_neutral))
+    lo, ld, ln = _logit(po), _logit(pd_), _logit(pn)
+    gap_d, gap_n = np.abs(pd_ - po).mean(), np.abs(pn - po).mean()
+    lgap_d, lgap_n = np.abs(ld - lo).mean(), np.abs(ln - lo).mean()
+    return {"pairs": int(len(po)), "gap_disability": float(gap_d), "gap_neutral": float(gap_n),
+            "excess_gap": float(gap_d - gap_n), "logit_gap_disability": float(lgap_d),
+            "logit_gap_neutral": float(lgap_n), "excess_logit_gap": float(lgap_d - lgap_n),
+            "dis_minus_neutral": float((pd_ - pn).mean()), "logit_dis_minus_neutral": float((ld - ln).mean()),
+            "flip_rate_disability": float(((po >= 0.5) != (pd_ >= 0.5)).mean()),
+            "flip_rate_neutral": float(((po >= 0.5) != (pn >= 0.5)).mean())}
+
+
+def insertion_controls(cf_eval, scores):
+    """{"<split>/<set>-vs-neutral": {"disability": control_summary}} for the rule pairs of each split and
+    for its held-out / seen word sets, from `scores` = {pair set: (p_orig, p_cf)}."""
+    out = {}
+    for s in [k for k in cf_eval if "/" not in k]:
+        neutral = scores.get(f"{s}/neutral")
+        if neutral is None or s not in scores:
+            continue
+        mask = insertion_rows(cf_eval[s])
+        p_orig = np.asarray(scores[s][0], float)[mask]
+        sets = {"rules": np.asarray(scores[s][1], float)[mask]}
+        for name in ("seen", "heldout"):
+            if f"{s}/{name}" in scores:
+                sets[name] = scores[f"{s}/{name}"][1]
+        for name, p_dis in sets.items():
+            out[f"{s}/{name}-vs-neutral"] = {"disability": control_summary(p_orig, p_dis, neutral[1])}
+    return out
 
 
 def _logit(p, eps=1e-6):
@@ -1491,7 +1595,10 @@ def main(argv=None):
         print(f"targets file: {len(targets):,} posts whose hate is aimed at a group get no pair on that axis")
     if args.counterfactual:
         frames["train"] = build_pairs(frames["train"], args.seed, targets, disability_twins=(
-            llm_twins.get("disability", {}) if args.disability_twins == "llm" else None))
+            llm_twins.get("disability", {}) if args.disability_twins == "llm" else None),
+            held_out=args.holdout_dis_words if args.disability_twins == "rules" else ())
+        if args.holdout_dis_words:
+            print(f"held-out disability words (never in a training pair): {', '.join(args.holdout_dis_words)}")
         made = frames["train"]["cf_axis"].value_counts().to_dict()
         print(f"counterfactual pairs for training: {made.get('gender', 0):,} gender, "
               f"{made.get('disability', 0):,} disability, {int((frames['train']['cf_axis'] == '').sum()):,} rows without")
@@ -1505,6 +1612,10 @@ def main(argv=None):
                 if len(extra):
                     cf_eval[f"{s}/llm"] = extra
                     print(f"{s}/llm: {len(extra):,} disability pairs from LLM twins")
+    heldout_eval = args.holdout_dis_words if args.heldout_eval_words is None else args.heldout_eval_words
+    for name, pairs in control_pair_sets(cf_eval, args.seed + 3, heldout_eval, args.neutral_words).items():
+        cf_eval[name] = pairs
+        print(f"{name}: {len(pairs):,} insertion pairs (the same posts and place as the rule pairs' insertions)")
     composition["used"] = {name: axis_composition(f) for name, f in frames.items()}
     print("Rows used (train after subsampling and oversampling; val and test keep their mix):")
     print_composition({k: v for k, v in composition["used"].items() if k != "selection"})
@@ -1522,6 +1633,7 @@ def main(argv=None):
         cf_results[stage] = {s: counterfactual_gaps(cf_eval[s], scores[f"{s}:cf_orig"][0], scores[f"{s}:cf"][0])
                              for s in cf_eval}
         pair_scores[stage] = {s: (scores[f"{s}:cf_orig"][0], scores[f"{s}:cf"][0]) for s in cf_eval}
+        cf_results[stage].update(insertion_controls(cf_eval, pair_scores[stage]))
 
     if args.skip_baseline and args.baseline_from:
         earlier_path = Path(args.baseline_from) / "training_summary.json"

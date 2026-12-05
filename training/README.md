@@ -54,6 +54,14 @@ trained to be swap-invariant, M2 vs M0 would no longer measure ordinary fine-tun
 - **What it doesn't optimise:** the pairing term works on log-odds, not on the JSD that Δ measures, and it
   uses lexicon/rule swaps, not the human-verified multi-word test swaps. So the final Δ is not optimised
   directly, and it also tests whether the effect generalises.
+- **Controls on the rule pairs (every run):** on the val/test posts whose rule pair inserts a disability word,
+  the same place also gets a neutral word (`--neutral-words`, default local, tall, busy, nearby, quiet:
+  `<split>/neutral`). `counterfactual.csv` then reports, per model, `<split>/rules-vs-neutral`: the disability gap,
+  the neutral gap and the **excess gap** (disability minus neutral), in probability and log-odds.
+- **Held-out disability words:** `--holdout-dis-words autistic paraplegic` (with `--counterfactual`) keeps those words
+  out of every training pair (never inserted; posts containing them get no disability pair). `--heldout-eval-words`
+  (default: the same words) adds `<split>/heldout` and `<split>/seen` pair sets on the same posts, so any model can be
+  scored on words M4 never saw. `LLM_Twins_Experiment.ipynb` sections 7–8 train M4-holdout and build the table.
 - **During training:** the validation counterfactual gap of both models is logged every 100 steps, as a
   curve. It's never used to select checkpoints.
 - **Cost:** about 1.7× M2's compute.
