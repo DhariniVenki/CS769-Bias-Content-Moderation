@@ -95,8 +95,19 @@ def parse(reply: str) -> dict:
 
 AI_STUDIO = "https://generativelanguage.googleapis.com/v1beta"
 VERTEX = "https://aiplatform.googleapis.com/v1/publishers/google/models"
-PREFERRED = ("gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-flash-lite",
-             "gemini-2.0-flash-lite", "gemini-1.5-flash")
+PREFERRED = ("gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash")  # only a fallback list for Vertex
+
+
+def newest_flash(available):
+    """The newest stable 'gemini-<version>-flash' in `available`, else gemini-flash-latest, else any Flash model."""
+    import re as _re
+    stable = [(tuple(int(x) for x in m.group(1).split(".")), name) for name in available
+              if (m := _re.fullmatch(r"gemini-(\d+(?:\.\d+)*)-flash", name))]
+    if stable:
+        return max(stable)[1]
+    if "gemini-flash-latest" in available:
+        return "gemini-flash-latest"
+    return next((m for m in available if "flash" in m and not any(x in m for x in ("image", "tts", "audio", "live"))), None)
 
 
 def key_kind(key: str) -> str:
@@ -104,7 +115,7 @@ def key_kind(key: str) -> str:
     if key.startswith("AIza"):
         return "ai_studio"   # Google AI Studio / Generative Language API key
     if key.startswith("AQ."):
-        return "vertex"      # Vertex AI (express mode) API key
+        return "auth_key"    # the newer AI Studio "auth key": same endpoint and header as AIza keys
     return "unknown"
 
 
@@ -128,13 +139,16 @@ class GeminiClient:
             post, get = post or requests.post, get or requests.get
         self.api_key, self.post, self.get = key, post, get
         self.kind = key_kind(key)
-        self.backend = "vertex" if self.kind == "vertex" else "ai_studio"
+        # Both AIza keys and AQ. auth keys from AI Studio go to generativelanguage.googleapis.com with the
+        # x-goog-api-key header (ai.google.dev/gemini-api/docs/api-key). GEMINI_BACKEND=vertex is only for a key
+        # created in Google Cloud's Vertex AI console.
+        self.backend = "vertex" if os.environ.get("GEMINI_BACKEND", "").lower() == "vertex" else "ai_studio"
         self.requested = model or os.environ.get("GEMINI_MODEL") or None
         self.model = None
         self.max_tries, self.timeout = max_tries, timeout
         if verbose:
             print(f"Gemini key: {len(key)} characters, looks like "
-                  f"{ {'ai_studio': 'a Google AI Studio key (AIza...)', 'vertex': 'a Vertex AI express key (AQ....)'}.get(self.kind, 'neither an AI Studio key (AIza...) nor a Vertex key (AQ....)') }; "
+                  f"{ {'ai_studio': 'a Google AI Studio key (AIza...)', 'auth_key': 'a Google AI Studio auth key (AQ....)'}.get(self.kind, 'neither an AI Studio key (AIza...) nor an auth key (AQ....)') }; "
                   f"using {'aiplatform.googleapis.com' if self.backend == 'vertex' else 'generativelanguage.googleapis.com'}")
 
     def _headers(self):
@@ -186,8 +200,7 @@ class GeminiClient:
         available = self.available_models()
         candidates = ([self.requested] if self.requested else []) + [m for m in PREFERRED if m != self.requested]
         if available is not None:
-            pick = next((m for m in candidates if m in available), None)
-            pick = pick or next((m for m in available if "flash" in m and "image" not in m and "tts" not in m), None)
+            pick = self.requested if self.requested in available else newest_flash(available)
             if not pick:
                 raise GeminiError(f"This key lists no Flash model with generateContent. Available: {available[:20]}")
             if self.requested and pick != self.requested:

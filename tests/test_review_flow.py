@@ -136,12 +136,19 @@ def test_gemini_fails_fast_and_picks_models(capsys):
         gr.GeminiClient(api_key="AIzaX", post=post, get=get_denied).resolve()
     assert "PERMISSION_DENIED" in str(exc.value)
 
-    vurls = []
+    # AQ. auth keys from AI Studio use the same endpoint and header; the newest stable Flash model is picked
+    urls = []
 
-    def vpost(url, json, headers, timeout):
-        vurls.append(url)
-        return FakeResponse(200 if "gemini-flash-latest" in url else 404,
-                            {"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})
-    v = gr.GeminiClient(api_key="AQ.abc", post=vpost, get=get)
-    assert v.backend == "vertex" and v.resolve() == "gemini-flash-latest"
-    assert all(u.startswith("https://aiplatform.googleapis.com/") for u in vurls)
+    def get_many(url, params, headers, timeout):
+        assert url.startswith("https://generativelanguage.googleapis.com/") and headers["x-goog-api-key"] == "AQ.abc"
+        names = ["gemini-2.5-flash", "gemini-3-flash", "gemini-3.5-flash", "gemini-3.5-flash-image", "gemini-flash-latest"]
+        return FakeResponse(200, {"models": [{"name": f"models/{n}", "supportedGenerationMethods": ["generateContent"]}
+                                             for n in names]})
+
+    def ok_post(url, json, headers, timeout):
+        urls.append(url)
+        return FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})
+    a = gr.GeminiClient(api_key="AQ.abc", post=ok_post, get=get_many)
+    assert a.kind == "auth_key" and a.backend == "ai_studio" and a.resolve() == "gemini-3.5-flash"
+    a("hi")
+    assert urls == ["https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent"]
