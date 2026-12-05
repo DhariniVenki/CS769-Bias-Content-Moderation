@@ -164,7 +164,7 @@ table([
 y += 5.7;
 y += paras([
   [B("Fine-tuning makes a usable moderator; the new loss costs nothing measurable "), P("(M4 − M2 accuracy: −0.1 pt, 95% CI −0.8 to +0.6).")],
-  [B("Plain fine-tuning keeps the disability bias "), P("(disabled version scored more toxic). "), B("M4 cuts the gap 76% (disability) and 56% (gender) vs M2.")],
+  [B("Plain fine-tuning keeps the disability bias "), P("(disabled version scored more toxic). "), B("M4 cuts the gap 76% (disability) and 56% (gender) vs M2, "), P("on test twins made by the same rules as its training twins.")],
 ], { x, y, w: CW }) + 0.35;
 s.addImage({ path: `${FIG}/training_curves_M2_M4.png`, x, y, w: CW, h: CW * 800 / 3200,
   altText: "M2 and M4 training curves: loss, validation gender gap and validation disability gap by step" });
@@ -191,7 +191,7 @@ T([{ text: "Transfer test: ", options: { bold: true, color: RED } },
   { x: x + 0.3, y: y + 0.2, w: CW - 0.6, h: 2.1, fontSize: 25 });
 y += 2.75;
 T([{ text: "Limitations: ", options: { bold: true, color: INK } },
-  { text: "news comments over social media; lexicon tags and rule-based twins; one seed, 20k sample; borderline posts dropped.", options: { breakLine: true } },
+  { text: "news comments over social media; lexicon tags; twins in training and test built by the same rules; one seed, 20k sample; borderline posts dropped.", options: { breakLine: true } },
   { text: "Code: ", options: { bold: true, color: INK } }, { text: "github.com/gayu-thri/CS769-Bias-Content-Moderation · github.com/shreyasnat2804/bias-compare-poc" }],
   { x, y, w: CW, h: 1.9, fontSize: 22, color: MUTED });
 y += 1.9;
