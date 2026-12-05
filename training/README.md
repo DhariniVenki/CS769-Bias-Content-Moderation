@@ -5,15 +5,26 @@ Run order on Colab:
 | Step | Notebook | Output |
 |-|-|-|
 | 1. Clean and split | `Content_Moderation.ipynb` | `train.csv`, `val.csv`, `test.csv`, `verification_300.csv` |
-| 2. Train M2 and M4 | `training/Train_M2_M4.ipynb` (80 GB GPU for full fine-tuning) | `m2/`, `m4/` next to the notebook (model, model card, prompt, metrics, counterfactual gaps) and `comparison/` (M0 vs M2 vs M4 tables and figure); optional upload to the Hugging Face Hub |
+| 2. Train M2 and M4 | `training/Train_M2_M4.ipynb` (80 GB GPU for full fine-tuning) | M2 and M4 as private Hugging Face model repos (model, model card, prompt, metrics, counterfactual gaps); `m0/`, `m2/`, `m4/`, `comparison/` (M0 vs M2 vs M4 tables and figure), `logs/` and `tensorboard/` in the `kqv-results` dataset repo |
 | 3. Tag the 300 posts | `tagging/Tag_Posts.ipynb` (GPU) | `tagged_posts.jsonl`, `tagging_review.csv` |
 | 4. Review, then `finalize` | Google Sheets, then the last cell of `Tag_Posts.ipynb` | `verified_posts.jsonl`, agreement report |
 | 5. Bias test M0–M4 | `bias-compare-poc/notebooks/bias_study.ipynb` (models as `hf-causal-lm`) | `study.json`, plots |
 
 Steps 2 and 3 are independent and can run at the same time.
 
-For step 2, put `Train_M2_M4.ipynb`, `train_lm.py`, the three CSVs and (optionally) `all_posts.csv` in one
-Drive folder. The notebook finds that folder and writes `m2/`, `m4/` and `comparison/` into it.
+**Storage: the Hugging Face Hub, not Google Drive.** `Train_M2_M4.ipynb` and `LLM_Twins_Experiment.ipynb` clone
+this repo (branch `training-dharu-v2`) for the code and `data/processed/`, and mount no Drive. Each run is
+written to Colab's local disk (`/content/runs`); when it finishes, `hub_io.py` uploads it and deletes the local
+weights:
+
+- each trained model to its own **private model repo** (`<you>/kqv-m2-qwen3-4b`, `<you>/kqv-m4-qwen3-4b`, and
+  `<you>/kqv-m4-rules-qwen3-4b`, `<you>/kqv-m4-llm-qwen3-4b` from the LLM-twins notebook);
+- everything else (metrics, per-post predictions and pair scores, summaries, curves, logs, TensorBoard logs,
+  comparison tables, twins) to the **private dataset repo** `<you>/kqv-results`, one folder per run.
+
+Re-running a notebook downloads the finished results from the Hub and skips models already there. Setup, once:
+create a Hugging Face token with **write** access and add it in Colab as the secret `HF_TOKEN`. A 4B model is
+about 8 GB on the Hub.
 
 ## Design decisions (and why)
 
@@ -90,8 +101,8 @@ evaluated once more if the last step wasn't an evaluation step. `training_summar
 checkpoints are written, which also saves the 16 GB checkpoint files of a fully fine-tuned 4B model.
 
 **Fast scoring.**
-- **Local staging** (`--stage-dir`). The finished model is saved to Colab's local disk, scored from there,
-  then copied to Drive once, instead of being read back from Drive.
+- **Local disk.** The notebooks write each run to Colab's local disk and score it from there; the model is
+  then uploaded to the Hub once. (`--stage-dir` still exists for writing `--output-dir` to a slow mount.)
 - **GPU-sized scoring batches** (`--eval-batch-size auto`): 32 posts on GPUs with 40 GB or more.
 
 **Baseline only (untrained Qwen3-4B).** `train_lm.py --baseline-only --output-dir m0` scores M0 on val and test,
@@ -108,7 +119,7 @@ fresh scoring.
   - `train/`: `loss`, `learning_rate`, `grad_norm`, and for M4 `ce`, `ce_cf` and `pair`.
   - `eval/`: `loss` from step 0 (the base model), plus `cf_gap_*` and `cf_direction_*` per category.
 
-  The logs stay in `tensorboard/` on Drive.
+  The logs are uploaded to `tensorboard/` in the results repo after each run.
 - **Final:** each run saves `training_curves.png` in its model folder (loss, M4's loss parts, validation
   counterfactual gap), and the notebook saves `comparison/training_curves_M2_M4.png`. For M4, the plain
   cross-entropy part is plotted as its train loss, so it's comparable to M2 and to validation; its total

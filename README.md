@@ -56,7 +56,7 @@ counterfactual loss.
 | Step | Run | Output |
 |-|-|-|
 | 1. Build the data | `Content_Moderation.ipynb` (CPU, High-RAM; `SAVE_TO_DRIVE = True`) | the splits, or use `data/processed/` from this repo |
-| 2. Train M2 and M4 | `training/Train_M2_M4.ipynb` on the **80 GB GPU**, with `train_lm.py` and the CSVs in the same Drive folder | `m2/`, `m4/`, `comparison/` |
+| 2. Train M2 and M4 | `training/Train_M2_M4.ipynb` on the **80 GB GPU** (clones this repo; needs an `HF_TOKEN` Colab secret with write access) | M2, M4 as private Hugging Face model repos; results, logs and `comparison/` in the `kqv-results` dataset repo |
 | 3. Tag 300 test posts | `tagging/Tag_Posts.ipynb` (GPU) | `tagged_posts.jsonl`, `tagging_review.csv` |
 | 4. Review the tags | Google Sheets (two humans + Gemini), then `finalize` in `Tag_Posts.ipynb` | `verified_posts.jsonl`, agreement |
 | 5. Bias test M0–M4 | `bias-compare-poc/notebooks/bias_study.ipynb` (models as `hf-causal-lm`) | Δ, direction, pairwise comparisons |
