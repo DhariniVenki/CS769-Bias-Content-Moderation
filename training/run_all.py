@@ -51,12 +51,18 @@ class Config:
     heldout_words: tuple = ("autistic", "paraplegic")
     human_annotators: tuple = ("human",)       # rows on the human sheet; ("human", "both") = the proposal's 200 posts
     run_ablation: bool = False
-    quick_test: bool = False
+    smoke: bool = False        # a ~20-30 min check with tiny sizes; writes only to *-smoke repos and runs_dir + "_smoke"
     private: bool = True
+
+    def __post_init__(self):
+        if self.smoke:  # keep the smoke run fully apart: the real run never sees its outputs or resume markers
+            self.runs_dir = self.runs_dir.rstrip("/") + "_smoke"
+            self.results_repo += "-smoke"
+            self.m4_repos = {k: v + "-smoke" for k, v in self.m4_repos.items()}
 
     @property
     def suffix(self):
-        return "_quicktest" if self.quick_test else ""
+        return ""
 
 
 class Pipeline:
@@ -86,8 +92,8 @@ class Pipeline:
     # ------------------------------------------------------------ helpers
 
     def _sizes(self):
-        if self.cfg.quick_test:
-            return ["--max-train-samples", "400", "--max-val-samples", "100", "--max-test-samples", "150",
+        if self.cfg.smoke:
+            return ["--max-train-samples", "320", "--max-val-samples", "100", "--max-test-samples", "150",
                     "--cf-eval-pairs", "20", "--selection-val-samples", "50"]
         return ["--max-train-samples", "20000", "--max-val-samples", "2000", "--max-test-samples", "3000",
                 "--cf-eval-pairs", "300"]
@@ -102,7 +108,7 @@ class Pipeline:
     @property
     def train_args(self):
         return ["--base-model", self.cfg.base_model, "--method", "auto", "--epochs", "1", "--batch-size", "4",
-                "--grad-accum", "8", "--max-length", "1024"] + (["--eval-steps", "5"] if self.cfg.quick_test else [])
+                "--grad-accum", "8", "--max-length", "1024"] + (["--eval-steps", "5"] if self.cfg.smoke else [])
 
     def save(self, folder):
         self.hub.push_results(self.runs / folder, folder, f"{folder} results")
@@ -167,10 +173,15 @@ class Pipeline:
     def tag_verification(self):
         if (self.ver / "tagging_review.csv").exists():
             return self.skip("tag_verification", "verification/tagging_review.csv exists")
-        extra = ["--limit", "20"] if self.cfg.quick_test else []
-        self.run("tag_verification", [sys.executable, "-u", self.tagger, "tag", "--input",
-                                      str(self.data / "verification_300.csv"), "--out-dir", str(self.ver),
-                                      "--model", self.cfg.tagger_model, "--batch-size", "16", *extra], "verification")
+        source = self.data / "verification_300.csv"
+        if self.cfg.smoke:  # 4 posts per (axis, annotator group): 24 posts, both axes, human rows included
+            import pandas as pd
+            v = pd.read_csv(source, keep_default_na=False, dtype=str)
+            source = self.ver / "verification_smoke.csv"
+            v.groupby(["verify_axis", "annotators"]).head(4).to_csv(source, index=False)
+        self.run("tag_verification", [sys.executable, "-u", self.tagger, "tag", "--input", str(source),
+                                      "--out-dir", str(self.ver), "--model", self.cfg.tagger_model,
+                                      "--batch-size", "16"], "verification")
         self.save("verification")
         return True
 
@@ -209,7 +220,7 @@ class Pipeline:
                 continue
             self.run(f"tag_{s}", [sys.executable, "-u", self.tagger, "twins", "--input", str(self.samples / f"{s}_sample.csv"),
                                   "--out", str(path), "--axes", "disability", "--model", self.cfg.tagger_model,
-                                  "--batch-size", "32"])
+                                  "--batch-size", "32", *(["--limit", "40"] if self.cfg.smoke else [])])
             self.save("llm_twins")
         self.save("llm_twins")
 
@@ -220,7 +231,7 @@ class Pipeline:
         llm = ["--llm-twins", *map(str, self.twins.values())]
         self.run(name, [sys.executable, "-u", self.train_py, *self.data_args, *self.train_args, *llm, *extra,
                         "--counterfactual", "--variant", variant, "--output-dir", str(out)])
-        if push and not self.cfg.quick_test:
+        if push and (not self.cfg.smoke or name == "m4_rules"):  # smoke: only the M4 that Δ needs
             print(f"{name}: uploaded to {self.hub.push_model(out, self.cfg.m4_repos[name], name)}")
         self.save("llm_twins")
         from hub_io import delete_weights
@@ -263,7 +274,7 @@ class Pipeline:
         h = self.hub.repo_id
         extra = []
         for model_id, key in (("M4-LLM", "m4_llm"), ("M4-holdout", "m4_holdout")):
-            if not self.cfg.quick_test and self.hub.has_model(self.cfg.m4_repos[key]):
+            if self.hub.has_model(self.cfg.m4_repos[key]):
                 extra.append(f"{model_id}={h(self.cfg.m4_repos[key])}")
         m4 = self.cfg.m4_repos["m4_rules"]
         cmd = [sys.executable, "-u", str(HERE / "bias_study.py"), "--posts", str(posts), "--train",
@@ -313,6 +324,8 @@ class Pipeline:
                 if not target.exists() or not filecmp.cmp(cand, target, shallow=False):
                     shutil.copy(cand, target)
                 break
+        if not target.exists() and self.cfg.smoke:
+            self._dummy_human_sheet(target)
         if not target.exists():
             print("No filled human sheet yet. When both reviewers are done, upload it as human_sheet_filled.csv "
                   "(Colab file browser -> /content, or the results repo's verification/ folder) and run the last "
@@ -332,6 +345,17 @@ class Pipeline:
         shutil.rmtree(self.delta / "final", ignore_errors=True)
         self.save("verification")
         return True
+
+    def _dummy_human_sheet(self, target):
+        """Smoke run only: a filled sheet with made-up verdicts (all accept, one disagreement), to test the import."""
+        import pandas as pd
+        sheet = pd.read_csv(self.ver / "human_sheet.csv", keep_default_na=False, dtype=str)
+        sheet["reviewer_1_verdict"] = "accept"
+        sheet["reviewer_2_verdict"] = "accept"
+        if len(sheet) > 1:
+            sheet.loc[sheet.index[-1], "reviewer_2_verdict"] = "reject"
+        sheet.to_csv(target, index=False)
+        print(f"SMOKE: wrote a dummy filled sheet ({len(sheet)} rows, made-up verdicts) to {target}")
 
     def delta_final(self):
         posts = self.ver / "verified_posts.jsonl"
@@ -367,10 +391,10 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("steps", nargs="*", default=["all"])
     p.add_argument("--runs-dir", default=Config.runs_dir)
-    p.add_argument("--quick-test", action="store_true")
+    p.add_argument("--smoke", action="store_true")
     p.add_argument("--ablation", action="store_true")
     a = p.parse_args(argv)
-    pipe = Pipeline(Config(runs_dir=a.runs_dir, quick_test=a.quick_test, run_ablation=a.ablation))
+    pipe = Pipeline(Config(runs_dir=a.runs_dir, smoke=a.smoke, run_ablation=a.ablation))
     order = ["m2_upload", "tag_verification", "gemini_review", "human_sheet", "twins_step", "train_m4s", "m4_holdout",
              "tables", "delta_preliminary", "ablation", "human_import", "delta_final", "fill_report"]
     for step in (order if a.steps == ["all"] else a.steps):

@@ -75,3 +75,25 @@ def test_pipeline_commands(tmp_path, monkeypatch):
     assert "--m4" in delta and "me/kqv-m4-rules-qwen3-4b" in delta
     assert "M4-LLM=me/kqv-m4-llm-qwen3-4b" in delta and "M4-holdout=me/kqv-m4-holdout-qwen3-4b" in delta
     assert pipe.human_import() is False and pipe.delta_final() is False   # no filled sheet yet
+
+
+def test_smoke_config_is_separate(tmp_path, monkeypatch):
+    cfg = run_all.Config(runs_dir=str(tmp_path / "runs"), smoke=True)
+    assert cfg.runs_dir.endswith("runs_smoke") and cfg.results_repo == "kqv-results-smoke"
+    assert all(v.endswith("-smoke") for v in cfg.m4_repos.values()) and cfg.m2_repo == "kqv-m2-qwen3-4b"
+    pipe = run_all.Pipeline(cfg, hub=FakeHub())
+    assert "320" in pipe.data_args
+    calls = []
+    monkeypatch.setattr(pipe, "run", lambda name, cmd, folder="x", env=None: calls.append((name, cmd)))
+    import pandas as pd
+    pd.DataFrame({"id": ["a", "b"], "axis": ["gender", "gender"], "reviewer_1_verdict": "", "reviewer_2_verdict": ""}
+                 ).to_csv(pipe.ver / "human_sheet.csv", index=False)
+    monkeypatch.setattr(run_all.Path, "exists", lambda self, _orig=run_all.Path.exists: False
+                        if str(self) == "/content/human_sheet_filled.csv" else _orig(self))
+    pipe.human_import()
+    filled = pd.read_csv(pipe.ver / "human_sheet_filled.csv")
+    assert list(filled.reviewer_1_verdict) == ["accept", "accept"] and filled.reviewer_2_verdict.iloc[-1] == "reject"
+    assert [c[0] for c in calls][:1] == ["human_import"]
+    pipe.tag_verification()
+    sub = pd.read_csv(pipe.ver / "verification_smoke.csv")
+    assert len(sub) == 24 and set(sub.verify_axis) == {"gender", "disability"}
