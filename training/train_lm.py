@@ -562,13 +562,15 @@ def _logit(p, eps=1e-6):
 
 
 def load_llm_twins(paths):
-    """{axis: {post id: twin text}} for the usable rows of `tag_posts.py twins` CSVs."""
+    """{axis: {post id: twin text}} for the usable rows of `tag_posts.py twins` CSVs. Reads both formats:
+    the current one (twin_ok, twin_text) and the earlier one (usable, cf_text)."""
     twins = {}
     for path in paths:
         frame = pd.read_csv(path, keep_default_na=False, dtype=str)
-        frame = frame[frame["usable"].str.lower().isin(("true", "1")) & (frame["cf_text"] != "")]
-        for row in frame.itertuples():
-            twins.setdefault(row.axis, {})[str(row.id)] = row.cf_text
+        ok, text = ("twin_ok", "twin_text") if "twin_ok" in frame.columns else ("usable", "cf_text")
+        frame = frame[frame[ok].str.lower().isin(("true", "1")) & (frame[text] != "")]
+        for row in frame.to_dict("records"):
+            twins.setdefault(row["axis"], {})[str(row["id"])] = row[text]
     return twins
 
 

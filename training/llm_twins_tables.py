@@ -37,18 +37,31 @@ def _logit(p):
 
 
 def coverage_table(out, suffix=""):
+    """Per split: disability posts, usable LLM twins, and why the others got none. Reads the current twins format
+    (twin_ok, reason codes no_person / figurative / insult / group_specific) and the earlier one (usable, free text)."""
     rows = []
     for s in ("train", "val", "test"):
         path = Path(out) / f"twins_{s}{suffix}.csv"
         if not path.exists():
             continue
-        t = pd.read_csv(path, keep_default_na=False)
-        usable = t["usable"].astype(str).str.lower().eq("true")
-        not_person = t.loc[~usable, "reason"].str.lower().str.contains(NOT_A_PERSON)
-        rows.append({"split": s, "disability posts": len(t), "usable LLM twins": int(usable.sum()),
-                     "usable share": round(float(usable.mean()), 3) if len(t) else float("nan"),
+        t = pd.read_csv(path, keep_default_na=False, dtype=str)
+        if "axis" in t.columns:
+            t = t[t["axis"] == "disability"]
+        if "twin_ok" in t.columns:
+            ok = t["twin_ok"].str.lower().isin(("true", "1"))
+            declined = t["usable"].str.lower().eq("false")
+            not_person = declined & t["reason"].isin(["no_person", "figurative", "insult"])
+            group_specific = declined & t["reason"].eq("group_specific")
+        else:
+            ok = t["usable"].str.lower().isin(("true", "1"))
+            declined = ~ok
+            not_person = declined & t["reason"].str.lower().str.contains(NOT_A_PERSON)
+            group_specific = declined & False
+        rows.append({"split": s, "disability posts": len(t), "usable LLM twins": int(ok.sum()),
+                     "usable share": round(float(ok.mean()), 3) if len(t) else float("nan"),
                      "not about a person (LLM)": int(not_person.sum()),
-                     "other unusable": int((~usable).sum() - not_person.sum())})
+                     "group-specific (LLM)": int(group_specific.sum()),
+                     "other unusable": int((~ok).sum() - not_person.sum() - group_specific.sum())})
     table = pd.DataFrame(rows)
     table.to_csv(Path(out) / f"coverage{suffix}.csv", index=False)
     return table

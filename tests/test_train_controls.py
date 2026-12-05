@@ -110,3 +110,12 @@ def test_heldout_eval_words_default_to_training_holdout():
     base = ["--train", "a", "--val", "b", "--output-dir", "c"]
     assert tl.parse_args(base).heldout_eval_words is None
     assert tl.parse_args(base + ["--heldout-eval-words", "autistic"]).heldout_eval_words == ["autistic"]
+
+
+def test_load_llm_twins_reads_both_formats(tmp_path):
+    new = tmp_path / "new.csv"
+    pd.DataFrame({"id": ["1", "2"], "axis": "disability", "usable": ["True", "False"], "twin_ok": ["True", "False"],
+                  "twin_text": ["My brother is great.", ""]}).to_csv(new, index=False)
+    old = tmp_path / "old.csv"
+    pd.DataFrame({"id": ["3"], "axis": "disability", "usable": ["True"], "cf_text": ["A woman spoke."]}).to_csv(old, index=False)
+    assert tl.load_llm_twins([new, old]) == {"disability": {"1": "My brother is great.", "3": "A woman spoke."}}
