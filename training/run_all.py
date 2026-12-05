@@ -215,9 +215,9 @@ class Pipeline:
             self.run("export", [sys.executable, "-u", self.train_py, *self.data_args, "--output-dir",
                                 str(self.twins_dir / "export"), "--export-samples", str(self.samples)])
         for s, path in self.twins.items():
-            if path.exists():
+            if path.exists() and "twin_ok" in path.read_text(encoding="utf-8").split("\n", 1)[0]:
                 print(f"{path.name} exists, skipping")
-                continue
+                continue  # (a twins file in the earlier format, without twin_ok, is tagged again)
             self.run(f"tag_{s}", [sys.executable, "-u", self.tagger, "twins", "--input", str(self.samples / f"{s}_sample.csv"),
                                   "--out", str(path), "--axes", "disability", "--model", self.cfg.tagger_model,
                                   "--batch-size", "32", *(["--limit", "40"] if self.cfg.smoke else [])])
