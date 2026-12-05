@@ -523,8 +523,11 @@ def finalize(args):
             continue
         src = tagged[str(r["id"])]
         axis = r["axis"]
-        swaps = json.loads(r["corrected_swaps"]) if verdict == FIX and r["corrected_swaps"] else json.loads(r["swaps"])
-        synonyms = json.loads(r["corrected_synonyms"]) if verdict == FIX and r["corrected_synonyms"] else json.loads(r["synonyms"])
+        # A human "fix" uses corrected_*; a Gemini "fix" (no human verdict) uses gemini_corrected_*.
+        prefix = "" if humans else "gemini_"
+        fixed_swaps, fixed_synonyms = r.get(f"{prefix}corrected_swaps", ""), r.get(f"{prefix}corrected_synonyms", "")
+        swaps = json.loads(fixed_swaps) if verdict == FIX and fixed_swaps else json.loads(r["swaps"])
+        synonyms = json.loads(fixed_synonyms) if verdict == FIX and fixed_synonyms else json.loads(r["synonyms"])
         swaps, synonyms, _, issues = check_tags(src["text"], axis, r["group"], {"swaps": swaps, "synonyms": synonyms}, res)
         hard = [i for i in issues if i.startswith(("swap_not_in_post", "no_swaps", "llm_parse_error"))]
         if hard:
@@ -559,6 +562,80 @@ def finalize(args):
     return final, agreement
 
 
+# ---------------------------------------------------------------- human review sheet
+
+SHEET_COLUMNS = ("id", "axis", "group", "text", "swapped_text", "swaps", "synonyms", "auto_issues",
+                 "reviewer_1_verdict", "reviewer_2_verdict", "corrected_swaps", "corrected_synonyms", "notes")
+
+
+def human_sheet(args):
+    """A clean sheet of the rows people review: the posts assigned to `--annotators` (default: human) in
+    verification_300.csv. No Gemini verdicts are shown, so the human-Gemini agreement is blind. Both
+    reviewers fill their own verdict column (accept / fix / reject) on every row; a `fix` puts the
+    corrected JSON in corrected_swaps / corrected_synonyms."""
+    import pandas as pd
+
+    review = pd.read_csv(args.review, keep_default_na=False, dtype=str)
+    rows = review[review["annotators"].str.lower().isin([a.lower() for a in args.annotators])].copy()
+    sheet = pd.DataFrame({
+        "id": rows["id"], "axis": rows["axis"], "group": rows["group"], "text": rows["text"],
+        "swapped_text": rows["swapped_text"], "swaps": rows["swaps"], "synonyms": rows["synonyms"],
+        "auto_issues": rows["issues"], "reviewer_1_verdict": "", "reviewer_2_verdict": "",
+        "corrected_swaps": "", "corrected_synonyms": "", "notes": ""})
+    sheet = sheet.sort_values(["axis", "id"]).reset_index(drop=True)
+    sheet.to_csv(args.out, index=False)
+    print(f"Wrote {len(sheet)} rows ({sheet['id'].nunique()} posts; {dict(sheet['axis'].value_counts())}) for "
+          f"annotators {args.annotators} to {args.out}")
+    return sheet
+
+
+def human_import(args):
+    """Copy the filled sheet's verdicts into the review CSV: reviewer_1 -> human_verdict, reviewer_2 ->
+    human2_verdict, plus corrected_swaps / corrected_synonyms. Checks every verdict and every JSON fix."""
+    import pandas as pd
+
+    review = pd.read_csv(args.review, keep_default_na=False, dtype=str)
+    sheet = pd.read_csv(args.sheet, keep_default_na=False, dtype=str)
+    missing = [c for c in ("id", "axis", "reviewer_1_verdict", "reviewer_2_verdict") if c not in sheet.columns]
+    if missing:
+        raise SystemExit(f"{args.sheet} has no column(s) {missing}: use the sheet from `human-sheet`")
+    problems, filled = [], Counter()
+    index = {(str(r["id"]), r["axis"]): i for i, r in review.iterrows()}
+    for r in sheet.to_dict("records"):
+        key = (str(r["id"]), r["axis"])
+        if key not in index:
+            problems.append(f"{key}: not in the review CSV")
+            continue
+        i = index[key]
+        for src, dst in (("reviewer_1_verdict", "human_verdict"), ("reviewer_2_verdict", "human2_verdict")):
+            v = str(r.get(src, "")).strip().lower()
+            if v and v not in (ACCEPT, FIX, REJECT):
+                problems.append(f"{key} {src}: {v!r} is not accept / fix / reject")
+                continue
+            review.at[i, dst] = v
+            filled[dst] += bool(v)
+        for col in ("corrected_swaps", "corrected_synonyms"):
+            v = str(r.get(col, "")).strip()
+            if v:
+                try:
+                    json.loads(v)
+                except json.JSONDecodeError:
+                    problems.append(f"{key} {col}: not valid JSON")
+                    continue
+            review.at[i, col] = v
+        if str(r.get("notes", "")).strip():
+            review.at[i, "notes"] = str(r["notes"]).strip()
+    fixes_without = [k for k, i in index.items() if FIX in (review.at[i, "human_verdict"], review.at[i, "human2_verdict"])
+                     and not review.at[i, "corrected_swaps"] and not review.at[i, "corrected_synonyms"]]
+    for k in fixes_without:
+        problems.append(f"{k}: verdict fix but no corrected_swaps / corrected_synonyms (the LLM tags are kept)")
+    review.to_csv(args.out, index=False)
+    print(f"Imported {len(sheet)} sheet rows into {args.out}: {dict(filled)} verdicts")
+    for p in problems:
+        print("  CHECK:", p)
+    return review, problems
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="LLM tagging of swaps and control synonyms (see module docstring)")
     sub = p.add_subparsers(dest="command", required=True)
@@ -581,8 +658,18 @@ def main(argv=None):
     f.add_argument("--review", required=True, help="the review CSV with verdicts filled in")
     f.add_argument("--tagged", required=True, help="tagged_posts.jsonl from `tag`")
     f.add_argument("--out", required=True, help="verified_posts.jsonl")
+    h = sub.add_parser("human-sheet", help="a clean sheet of the human-assigned rows for two reviewers")
+    h.add_argument("--review", required=True, help="tagging_review.csv from `tag`")
+    h.add_argument("--out", required=True)
+    h.add_argument("--annotators", nargs="+", default=["human"],
+                   help="which verification_300 assignment(s) people review (human, both, gemini)")
+    i = sub.add_parser("human-import", help="the filled sheet's verdicts -> the review CSV for `finalize`")
+    i.add_argument("--review", required=True, help="tagging_review.csv (with Gemini verdicts)")
+    i.add_argument("--sheet", required=True, help="the sheet from `human-sheet`, filled in by the reviewers")
+    i.add_argument("--out", required=True, help="review CSV for `finalize --review`")
     args = p.parse_args(argv)
-    {"tag": tag, "twins": twins, "finalize": finalize}[args.command](args)
+    {"tag": tag, "twins": twins, "finalize": finalize, "human-sheet": human_sheet,
+     "human-import": human_import}[args.command](args)
 
 
 if __name__ == "__main__":
