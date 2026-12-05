@@ -29,9 +29,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-FALLBACK_MODELS = ("gemini-flash-latest", "gemini-2.0-flash")
+DEFAULT_MODEL = None  # None: the first available of PREFERRED (or GEMINI_MODEL)
 VERDICTS = ("accept", "fix", "reject")
 
 SYSTEM = """You review annotations for a counterfactual bias test of toxicity classifiers.
@@ -95,46 +93,158 @@ def parse(reply: str) -> dict:
     return out
 
 
+AI_STUDIO = "https://generativelanguage.googleapis.com/v1beta"
+VERTEX = "https://aiplatform.googleapis.com/v1/publishers/google/models"
+PREFERRED = ("gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-2.5-flash-lite",
+             "gemini-2.0-flash-lite", "gemini-1.5-flash")
+
+
+def key_kind(key: str) -> str:
+    """What kind of key this looks like, from its prefix only (the key itself is never printed)."""
+    if key.startswith("AIza"):
+        return "ai_studio"   # Google AI Studio / Generative Language API key
+    if key.startswith("AQ."):
+        return "vertex"      # Vertex AI (express mode) API key
+    return "unknown"
+
+
+class GeminiError(SystemExit):
+    pass
+
+
 class GeminiClient:
-    """generateContent over REST with retries. `post` is injectable for tests."""
+    """generateContent over REST. Works with a Google AI Studio key (AIza...) on the Generative Language API, or a
+    Vertex AI express-mode key (AQ....) on aiplatform.googleapis.com. Picks an available Flash model once (ListModels on
+    AI Studio), fails fast with a clear message on 400/401/403/404, and retries only 429, 5xx and network errors.
+    `post` / `get` are injectable for tests."""
 
-    def __init__(self, model=DEFAULT_MODEL, api_key=None, post=None, max_tries=8, timeout=120):
-        self.api_key = api_key or os.environ.get("GEMINI_API_KEY")
-        if not self.api_key:
-            raise SystemExit("No GEMINI_API_KEY. Create a key at https://aistudio.google.com/apikey, add it in Colab "
-                             "as a secret named GEMINI_API_KEY (key icon, notebook access on) and re-run the setup cell.")
-        if post is None:
+    def __init__(self, model=None, api_key=None, post=None, get=None, max_tries=8, timeout=120, verbose=True):
+        key = (api_key or os.environ.get("GEMINI_API_KEY") or "").strip().strip("'\"").strip()
+        if not key:
+            raise GeminiError("No GEMINI_API_KEY. Create a key at https://aistudio.google.com/apikey, add it in Colab "
+                              "as a secret named GEMINI_API_KEY (key icon, notebook access on) and re-run the setup cell.")
+        if post is None or get is None:
             import requests
-            post = requests.post
-        self.post, self.model, self.max_tries, self.timeout = post, model, max_tries, timeout
-        self._fallbacks = [m for m in FALLBACK_MODELS if m != model]
+            post, get = post or requests.post, get or requests.get
+        self.api_key, self.post, self.get = key, post, get
+        self.kind = key_kind(key)
+        self.backend = "vertex" if self.kind == "vertex" else "ai_studio"
+        self.requested = model or os.environ.get("GEMINI_MODEL") or None
+        self.model = None
+        self.max_tries, self.timeout = max_tries, timeout
+        if verbose:
+            print(f"Gemini key: {len(key)} characters, looks like "
+                  f"{ {'ai_studio': 'a Google AI Studio key (AIza...)', 'vertex': 'a Vertex AI express key (AQ....)'}.get(self.kind, 'neither an AI Studio key (AIza...) nor a Vertex key (AQ....)') }; "
+                  f"using {'aiplatform.googleapis.com' if self.backend == 'vertex' else 'generativelanguage.googleapis.com'}")
 
-    def __call__(self, prompt: str) -> str:
-        body = {"systemInstruction": {"parts": [{"text": SYSTEM}]},
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+    def _headers(self):
+        return {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
+
+    def _url(self, model):
+        return (f"{VERTEX}/{model}:generateContent" if self.backend == "vertex"
+                else f"{AI_STUDIO}/models/{model}:generateContent")
+
+    @staticmethod
+    def _why(resp):
+        try:
+            err = resp.json().get("error", {})
+            return f"{err.get('status', '')} {err.get('message', '')}".strip() or resp.text[:300]
+        except Exception:
+            return str(getattr(resp, "text", ""))[:300]
+
+    def _fail(self, resp, what):
+        hint = {400: "the request or the key is invalid (API_KEY_INVALID: copy the key again, without quotes or spaces)",
+                401: "the key is not accepted",
+                403: "the key is not allowed to use this API (enable the Generative Language API for its project, or "
+                     "create a new key at https://aistudio.google.com/apikey)",
+                404: "this endpoint does not know the model or the key's project (an AI Studio key from "
+                     "https://aistudio.google.com/apikey is the simplest fix)"}.get(resp.status_code, "")
+        raise GeminiError(f"Gemini {what}: HTTP {resp.status_code}: {self._why(resp)}\n -> {hint}")
+
+    def available_models(self):
+        """Model names that support generateContent (AI Studio only; None on Vertex, which has no ListModels by key)."""
+        if self.backend == "vertex":
+            return None
+        names, token = [], None
+        for _ in range(20):
+            params = {"pageSize": 1000, **({"pageToken": token} if token else {})}
+            resp = self.get(f"{AI_STUDIO}/models", params=params, headers=self._headers(), timeout=self.timeout)
+            if resp.status_code != 200:
+                self._fail(resp, "ListModels failed")
+            data = resp.json()
+            names += [m["name"].split("/", 1)[-1] for m in data.get("models", [])
+                      if "generateContent" in m.get("supportedGenerationMethods", [])]
+            token = data.get("nextPageToken")
+            if not token:
+                break
+        return names
+
+    def resolve(self):
+        """Pick the model once, before any review request."""
+        if self.model:
+            return self.model
+        available = self.available_models()
+        candidates = ([self.requested] if self.requested else []) + [m for m in PREFERRED if m != self.requested]
+        if available is not None:
+            pick = next((m for m in candidates if m in available), None)
+            pick = pick or next((m for m in available if "flash" in m and "image" not in m and "tts" not in m), None)
+            if not pick:
+                raise GeminiError(f"This key lists no Flash model with generateContent. Available: {available[:20]}")
+            if self.requested and pick != self.requested:
+                print(f"Gemini model {self.requested} is not available for this key; using {pick}")
+            self.model = pick
+        else:  # Vertex: try each candidate with a tiny request
+            for m in candidates:
+                resp = self._send(m, "Reply with {}", retry=False)
+                if resp.status_code == 200:
+                    self.model = m
+                    break
+                if resp.status_code != 404:
+                    self._fail(resp, f"test request to {m} failed")
+            else:
+                raise GeminiError(f"None of {candidates} is available on Vertex AI for this key.")
+        print(f"Gemini model: {self.model}")
+        return self.model
+
+    def _send(self, model, prompt, system=None, retry=True):
+        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
-        for attempt in range(self.max_tries):
+        if system:
+            body["systemInstruction"] = {"parts": [{"text": system}]}
+        for attempt in range(self.max_tries if retry else 1):
             try:
-                resp = self.post(API.format(model=self.model), json=body, timeout=self.timeout,
-                                 headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"})
+                resp = self.post(self._url(model), json=body, headers=self._headers(), timeout=self.timeout)
             except Exception as exc:  # network error: retry
+                if not retry or attempt == self.max_tries - 1:
+                    raise
                 err = repr(exc)
             else:
-                if resp.status_code == 200:
-                    data = resp.json()
-                    parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-                    return "".join(p.get("text", "") for p in parts)
-                if resp.status_code == 404 and self._fallbacks:  # model name not offered: try the next one
-                    print(f"Gemini model {self.model} not found; trying {self._fallbacks[0]}")
-                    self.model = self._fallbacks.pop(0)
-                    continue
-                if resp.status_code in (400, 401, 403):
-                    raise SystemExit(f"Gemini API error {resp.status_code}: {resp.text[:300]}")
+                if resp.status_code not in (429, 500, 502, 503, 504) or not retry:
+                    return resp
                 err = f"HTTP {resp.status_code}"
             wait = min(90, 2 ** attempt) + random.random()
             print(f"  Gemini: {err}; retrying in {wait:.0f}s")
             time.sleep(wait)
-        raise RuntimeError(f"Gemini failed {self.max_tries} times")
+        raise RuntimeError(f"Gemini failed {self.max_tries} times (rate limit or server errors)")
+
+    def __call__(self, prompt: str) -> str:
+        model = self.resolve()
+        resp = self._send(model, prompt, SYSTEM)
+        if resp.status_code != 200:
+            self._fail(resp, f"request to {model} failed")
+        data = resp.json()
+        parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+        return "".join(p.get("text", "") for p in parts)
+
+
+def check_key(model=None):
+    """One-cell check: key type, available model, and one tiny request. Prints OK or the reason it fails."""
+    client = GeminiClient(model)
+    client.resolve()
+    reply = client('Reply with the JSON object {"verdict": "accept", "reason": "test"}.')
+    print("Gemini reply:", reply[:200])
+    print("OK: the key works")
+    return client.model
 
 
 def review(args, client=None):
@@ -160,6 +270,7 @@ def review(args, client=None):
 
     if todo:
         client = client or GeminiClient(args.model)
+        client.resolve()  # pick the model (or fail with a clear reason) before starting the workers
 
         def ask(r):
             prompt = build_prompt(r)
@@ -201,13 +312,19 @@ def review(args, client=None):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--review", required=True, help="tagging_review.csv from `tag_posts.py tag`")
-    p.add_argument("--out", required=True, help="the review CSV with Gemini's verdicts")
+    p.add_argument("--check", action="store_true", help="only check the key: type, model, one tiny request")
+    p.add_argument("--review", help="tagging_review.csv from `tag_posts.py tag`")
+    p.add_argument("--out", help="the review CSV with Gemini's verdicts")
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--workers", type=int, default=4, help="parallel requests (the free tier allows ~10 a minute)")
     p.add_argument("--cache", default=None, help="reply cache (default <out>.cache.jsonl)")
     p.add_argument("--limit", type=int, default=None, help="ask for at most N new rows (a quick check)")
-    review(p.parse_args(argv))
+    args = p.parse_args(argv)
+    if args.check:
+        return check_key(args.model)
+    if not (args.review and args.out):
+        p.error("--review and --out are required (or use --check)")
+    review(args)
 
 
 if __name__ == "__main__":

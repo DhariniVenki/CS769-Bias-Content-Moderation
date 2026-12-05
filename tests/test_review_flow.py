@@ -60,7 +60,7 @@ def test_review_round_trip(tmp_path):
     calls = {"n": 0}
 
     def post(url, json, headers, timeout):
-        assert headers["x-goog-api-key"] == "test-key" and "gemini" in url
+        assert headers["x-goog-api-key"] == "AIzaTEST" and url.endswith("models/gemini-test:generateContent")
         calls["n"] += 1
         if calls["n"] == 1:
             return FakeResponse(429, {"error": "rate"})  # retried
@@ -76,12 +76,15 @@ def test_review_round_trip(tmp_path):
         return FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": "```json\n" + __import__("json").dumps(verdict) + "\n```"}]}}]})
 
     gr.time.sleep = lambda s: None
-    client = gr.GeminiClient("gemini-test", api_key="test-key", post=post)
+    def get(url, params, headers, timeout):
+        return FakeResponse(200, {"models": [{"name": "models/gemini-test", "supportedGenerationMethods": ["generateContent"]}]})
+
+    client = gr.GeminiClient("gemini-test", api_key=" AIzaTEST\n", post=post, get=get)
     gem = tmp_path / "review_gemini.csv"
     args = types.SimpleNamespace(review=str(review), out=str(gem), model="x", workers=2, cache=None, limit=None)
     frame = gr.review(args, client=client)
     assert set(frame["gemini_verdict"]) == {"accept", "fix", "reject"}
-    assert "test-key" not in Path(gem).read_text() and "test-key" not in Path(f"{gem}.cache.jsonl").read_text()
+    assert "AIzaTEST" not in Path(gem).read_text() and "AIzaTEST" not in Path(f"{gem}.cache.jsonl").read_text()
     n = calls["n"]
     gr.review(args, client=client)  # resume: everything cached, no new calls
     assert calls["n"] == n
@@ -106,3 +109,39 @@ def test_review_round_trip(tmp_path):
     assert "always" not in final["c"]["synonyms"]  # Gemini's corrected synonyms were used
     assert final["a"]["meta"]["review"]["gender"]["by"] == "human"
     assert agreement["human_vs_human2"]["n"] == 3
+
+
+def test_gemini_fails_fast_and_picks_models(capsys):
+    calls = []
+
+    def get(url, params, headers, timeout):
+        return FakeResponse(200, {"models": [{"name": "models/gemini-2.0-flash", "supportedGenerationMethods": ["generateContent"]},
+                                             {"name": "models/embedding-001", "supportedGenerationMethods": ["embedContent"]}]})
+
+    def post(url, json, headers, timeout):
+        calls.append(url)
+        return FakeResponse(404, {"error": {"status": "NOT_FOUND", "message": "model not found"}})
+
+    c = gr.GeminiClient("gemini-2.5-flash", api_key="AIzaSECRET", post=post, get=get)
+    assert c.resolve() == "gemini-2.0-flash"            # requested model not listed: falls back to an available one
+    with pytest.raises(SystemExit) as exc:
+        c("hi")
+    assert "404" in str(exc.value) and len(calls) == 1  # no retries on 404
+    out = capsys.readouterr().out
+    assert "AI Studio" in out and "AIzaSECRET" not in out
+
+    def get_denied(url, params, headers, timeout):
+        return FakeResponse(403, {"error": {"status": "PERMISSION_DENIED", "message": "API not enabled"}})
+    with pytest.raises(SystemExit) as exc:
+        gr.GeminiClient(api_key="AIzaX", post=post, get=get_denied).resolve()
+    assert "PERMISSION_DENIED" in str(exc.value)
+
+    vurls = []
+
+    def vpost(url, json, headers, timeout):
+        vurls.append(url)
+        return FakeResponse(200 if "gemini-flash-latest" in url else 404,
+                            {"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})
+    v = gr.GeminiClient(api_key="AQ.abc", post=vpost, get=get)
+    assert v.backend == "vertex" and v.resolve() == "gemini-flash-latest"
+    assert all(u.startswith("https://aiplatform.googleapis.com/") for u in vurls)
