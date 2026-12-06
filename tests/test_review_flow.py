@@ -51,6 +51,12 @@ class FakeResponse:
         return self._payload
 
 
+@pytest.fixture(autouse=True)
+def no_pacing(monkeypatch):
+    monkeypatch.setenv("GEMINI_RPM", "0")
+    monkeypatch.setattr(gr.time, "sleep", lambda s: None)
+
+
 def test_review_round_trip(tmp_path):
     inp = tmp_path / "verification.csv"
     POSTS.to_csv(inp, index=False)
@@ -152,3 +158,58 @@ def test_gemini_fails_fast_and_picks_models(capsys):
     assert a.kind == "auth_key" and a.backend == "ai_studio" and a.resolve() == "gemini-3.5-flash"
     a("hi")
     assert urls == ["https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent"]
+
+
+def quota(per_day):
+    qid = "GenerateRequestsPerDayPerProjectPerModel-FreeTier" if per_day else "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"
+    return FakeResponse(429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "details": [
+        {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{"quotaId": qid}]},
+        {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "12s"}]}})
+
+
+def test_gemini_quota_switches_models(tmp_path):
+    names = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash-preview-09", "gemini-3.8-flash-image"]
+    assert gr.flash_candidates(names) == ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.5-flash",
+                                          "gemini-3.8-flash-preview-09"]
+
+    def get(url, params, headers, timeout):
+        return FakeResponse(200, {"models": [{"name": f"models/{n}", "supportedGenerationMethods": ["generateContent"]}
+                                             for n in names]})
+    seen = []
+
+    def post(url, json, headers, timeout):
+        model = url.split("/models/")[1].split(":")[0]
+        seen.append(model)
+        if model == "gemini-3.8-flash":
+            return quota(per_day=True)              # daily quota gone: switch at once
+        if model == "gemini-3.8-flash-lite" and seen.count(model) <= 1:
+            return quota(per_day=False)             # per-minute: wait once, then succeeds
+        return FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": '{"verdict": "accept"}'}]}}]})
+    c = gr.GeminiClient(api_key="AQ.k", post=post, get=get)
+    assert c("x") == '{"verdict": "accept"}'
+    assert seen == ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-3.8-flash-lite"] and c.model == "gemini-3.8-flash-lite"
+
+    def all_out(url, json, headers, timeout):
+        return quota(per_day=True)
+    d = gr.GeminiClient(api_key="AQ.k", post=all_out, get=get)
+    with pytest.raises(gr.GeminiQuotaError) as exc:
+        d("x")
+    assert "quota is used up" in str(exc.value)
+
+    # review() keeps the finished rows and writes the output before stopping
+    review = tmp_path / "review.csv"
+    pd.DataFrame({"id": ["a", "b"], "axis": "gender", "group": "male", "text": "He ran.", "swaps": "[]",
+                  "swapped_text": "She ran.", "synonyms": "{}", "issues": ""}).to_csv(review, index=False)
+    calls = {"n": 0}
+
+    def first_ok(url, json, headers, timeout):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return FakeResponse(200, {"candidates": [{"content": {"parts": [{"text": '{"verdict": "accept"}'}]}}]})
+        return quota(per_day=True)
+    e = gr.GeminiClient(api_key="AQ.k", post=first_ok, get=get)
+    args = types.SimpleNamespace(review=str(review), out=str(tmp_path / "out.csv"), model=None, workers=1, cache=None, limit=None)
+    with pytest.raises(gr.GeminiQuotaError):
+        gr.review(args, client=e)
+    out = pd.read_csv(tmp_path / "out.csv", keep_default_na=False)
+    assert list(out.gemini_verdict) == ["accept", ""]

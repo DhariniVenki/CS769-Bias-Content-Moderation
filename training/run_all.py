@@ -191,8 +191,23 @@ class Pipeline:
             import pandas as pd
             if (pd.read_csv(out, keep_default_na=False, dtype=str)["gemini_verdict"] != "").all():
                 return self.skip("gemini_review", "every row has a Gemini verdict")
-        self.run("gemini_review", [sys.executable, "-u", str(REPO / "tagging" / "gemini_review.py"), "--review",
-                                   str(self.ver / "tagging_review.csv"), "--out", str(out)], "verification")
+        try:
+            self.run("gemini_review", [sys.executable, "-u", str(REPO / "tagging" / "gemini_review.py"), "--review",
+                                       str(self.ver / "tagging_review.csv"), "--out", str(out)], "verification")
+        except RuntimeError as exc:
+            # Gemini must not block the GPU steps: go on with the verdicts we have (possibly none). The human sheet
+            # does not need them; re-running this step later asks only for the missing rows.
+            if not out.exists():
+                import pandas as pd
+                review = pd.read_csv(self.ver / "tagging_review.csv", keep_default_na=False, dtype=str)
+                for col in ("gemini_verdict", "gemini_corrected_swaps", "gemini_corrected_synonyms", "gemini_reason"):
+                    review[col] = review.get(col, "")
+                review.to_csv(out, index=False)
+            print(f"\nWARNING: the Gemini review did not finish ({exc}). Going on without the missing Gemini verdicts. "
+                  "Re-run this cell later (e.g. after the daily quota resets) to fill them in; then re-run "
+                  "delta_preliminary / the last three cells.")
+            self.save("verification")
+            return False
         self.save("verification")
         return True
 
@@ -296,6 +311,11 @@ class Pipeline:
         if not posts.exists():
             self._finalize(self.ver / "review_gemini.csv", posts)
             self.save("verification")
+        if not posts.read_text(encoding="utf-8").strip():  # no Gemini verdicts yet: the posts that pass the rule checks
+            print("No Gemini-verified posts (the Gemini review has not run); the preliminary Δ uses the posts whose "
+                  "tags pass the automatic checks (tagged_posts_autopass.jsonl, unverified).")
+            posts.unlink()  # so a later run with Gemini verdicts finalizes again
+            return self._delta(self.ver / "tagged_posts_autopass.jsonl", "preliminary")
         return self._delta(posts, "preliminary")
 
     def ablation(self):

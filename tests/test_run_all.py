@@ -97,3 +97,26 @@ def test_smoke_config_is_separate(tmp_path, monkeypatch):
     pipe.tag_verification()
     sub = pd.read_csv(pipe.ver / "verification_smoke.csv")
     assert len(sub) == 24 and set(sub.verify_axis) == {"gender", "disability"}
+
+
+def test_gemini_failure_does_not_block(tmp_path, monkeypatch):
+    import pandas as pd
+    pipe = run_all.Pipeline(run_all.Config(runs_dir=str(tmp_path)), hub=FakeHub())
+    pd.DataFrame({"id": ["a"], "axis": ["gender"], "gemini_verdict": [""]}).to_csv(pipe.ver / "tagging_review.csv", index=False)
+
+    def fail(name, cmd, folder="x", env=None):
+        raise RuntimeError("gemini_review failed (exit 1)")
+    monkeypatch.setattr(pipe, "run", fail)
+    assert pipe.gemini_review() is False
+    assert (pipe.ver / "review_gemini.csv").exists()
+
+    calls = []
+
+    def fake_run(name, cmd, folder="x", env=None):
+        calls.append(cmd)
+        if name.startswith("finalize"):
+            Path(cmd[cmd.index("--out") + 1]).write_text("")
+    monkeypatch.setattr(pipe, "run", fake_run)
+    (pipe.ver / "tagged_posts_autopass.jsonl").write_text("{}\n")
+    pipe.delta_preliminary()
+    assert str(pipe.ver / "tagged_posts_autopass.jsonl") in calls[-1]

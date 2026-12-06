@@ -98,6 +98,25 @@ VERTEX = "https://aiplatform.googleapis.com/v1/publishers/google/models"
 PREFERRED = ("gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash")  # only a fallback list for Vertex
 
 
+def flash_candidates(available):
+    """Flash models newest first, Flash-Lite after Flash of the same version, previews and experimental last.
+    Each model has its own free-tier quota, so on a quota error the client moves down this list."""
+    import re as _re
+    skip = ("image", "tts", "audio", "live", "embedding", "thinking")
+    rows = []
+    for name in available:
+        m = _re.fullmatch(r"gemini-(\d+(?:\.\d+)*)-flash(-lite)?(-.+)?", name)
+        if not m or any(x in name for x in skip):
+            continue
+        version = (tuple(int(x) for x in m.group(1).split(".")) + (0, 0, 0))[:3]
+        rows.append((m.group(3) is not None, tuple(-v for v in version), m.group(2) is not None, name))
+    out = [r[-1] for r in sorted(rows)]
+    for alias in ("gemini-flash-latest", "gemini-flash-lite-latest"):
+        if alias in available:
+            out.append(alias)
+    return out
+
+
 def newest_flash(available):
     """The newest stable 'gemini-<version>-flash' in `available`, else gemini-flash-latest, else any Flash model."""
     import re as _re
@@ -123,6 +142,30 @@ class GeminiError(SystemExit):
     pass
 
 
+class GeminiQuotaError(GeminiError):
+    """Every candidate model is out of quota."""
+
+
+def quota_info(resp):
+    """(per_day_or_zero_limit, retry_seconds) from a 429 body (google.rpc QuotaFailure / RetryInfo)."""
+    try:
+        err = resp.json().get("error", {})
+    except Exception:
+        return False, None
+    if not isinstance(err, dict):
+        err = {"message": str(err)}
+    text = json.dumps(err)
+    hard = any(k in text for k in ("PerDay", "per_day", "limit: 0", '"limit": 0'))
+    retry = None
+    for d in err.get("details", []) or []:
+        if str(d.get("@type", "")).endswith("RetryInfo"):
+            try:
+                retry = float(str(d.get("retryDelay", "")).rstrip("s"))
+            except ValueError:
+                pass
+    return hard, retry
+
+
 class GeminiClient:
     """generateContent over REST. Works with a Google AI Studio key (AIza...) on the Generative Language API, or a
     Vertex AI express-mode key (AQ....) on aiplatform.googleapis.com. Picks an available Flash model once (ListModels on
@@ -146,6 +189,12 @@ class GeminiClient:
         self.requested = model or os.environ.get("GEMINI_MODEL") or None
         self.model = None
         self.max_tries, self.timeout = max_tries, timeout
+        self.candidates, self.exhausted = [], set()
+        # Pace requests for the free tier (GEMINI_RPM requests a minute, default 8); 0 disables pacing.
+        rpm = float(os.environ.get("GEMINI_RPM", "8"))
+        self.min_interval = 60.0 / rpm if rpm > 0 else 0.0
+        import threading
+        self._lock, self._next_time = threading.Lock(), 0.0
         if verbose:
             print(f"Gemini key: {len(key)} characters, looks like "
                   f"{ {'ai_studio': 'a Google AI Studio key (AIza...)', 'auth_key': 'a Google AI Studio auth key (AQ....)'}.get(self.kind, 'neither an AI Studio key (AIza...) nor an auth key (AQ....)') }; "
@@ -200,7 +249,9 @@ class GeminiClient:
         available = self.available_models()
         candidates = ([self.requested] if self.requested else []) + [m for m in PREFERRED if m != self.requested]
         if available is not None:
-            pick = self.requested if self.requested in available else newest_flash(available)
+            self.candidates = ([self.requested] if self.requested in available else []) + [
+                m for m in flash_candidates(available) if m != self.requested]
+            pick = self.candidates[0] if self.candidates else newest_flash(available)
             if not pick:
                 raise GeminiError(f"This key lists no Flash model with generateContent. Available: {available[:20]}")
             if self.requested and pick != self.requested:
@@ -209,8 +260,10 @@ class GeminiClient:
         else:  # Vertex: try each candidate with a tiny request
             for m in candidates:
                 resp = self._send(m, "Reply with {}", retry=False)
-                if resp.status_code == 200:
+                if resp.status_code in (200, 429):
                     self.model = m
+                    self.candidates = [c for c in candidates if c != m]
+                    self.candidates.insert(0, m)
                     break
                 if resp.status_code != 404:
                     self._fail(resp, f"test request to {m} failed")
@@ -219,32 +272,77 @@ class GeminiClient:
         print(f"Gemini model: {self.model}")
         return self.model
 
+    def _pace(self):
+        if not self.min_interval:
+            return
+        with self._lock:
+            now = time.time()
+            wait = self._next_time - now
+            self._next_time = max(now, self._next_time) + self.min_interval
+        if wait > 0:
+            time.sleep(wait)
+
     def _send(self, model, prompt, system=None, retry=True):
+        """One request; retries network errors and 5xx. 429 is returned to the caller (see __call__)."""
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
         if system:
             body["systemInstruction"] = {"parts": [{"text": system}]}
-        for attempt in range(self.max_tries if retry else 1):
+        tries = self.max_tries if retry else 1
+        for attempt in range(tries):
+            self._pace()
             try:
                 resp = self.post(self._url(model), json=body, headers=self._headers(), timeout=self.timeout)
             except Exception as exc:  # network error: retry
-                if not retry or attempt == self.max_tries - 1:
+                if attempt == tries - 1:
                     raise
                 err = repr(exc)
             else:
-                if resp.status_code not in (429, 500, 502, 503, 504) or not retry:
+                if resp.status_code not in (500, 502, 503, 504) or attempt == tries - 1:
                     return resp
                 err = f"HTTP {resp.status_code}"
-            wait = min(90, 2 ** attempt) + random.random()
+            wait = min(60, 2 ** attempt) + random.random()
             print(f"  Gemini: {err}; retrying in {wait:.0f}s")
             time.sleep(wait)
-        raise RuntimeError(f"Gemini failed {self.max_tries} times (rate limit or server errors)")
+        raise RuntimeError("unreachable")
+
+    def _switch(self, model, why):
+        """Mark `model` out of quota and move to the next candidate; raise GeminiQuotaError if none is left."""
+        with self._lock:
+            self.exhausted.add(model)
+            if self.model == model:
+                left = [m for m in self.candidates if m not in self.exhausted]
+                if not left:
+                    raise GeminiQuotaError(
+                        f"Gemini quota is used up for every Flash model this key can use ({', '.join(self.candidates)}). "
+                        "Free-tier daily quotas reset at midnight Pacific time. The run goes on without Gemini; "
+                        "re-run the Gemini cell later (finished rows are kept), or enable billing for the key's "
+                        "project in AI Studio.")
+                self.model = left[0]
+                print(f"  Gemini: {model} is out of quota ({why}); switching to {self.model}")
+            return self.model
 
     def __call__(self, prompt: str) -> str:
         model = self.resolve()
-        resp = self._send(model, prompt, SYSTEM)
-        if resp.status_code != 200:
-            self._fail(resp, f"request to {model} failed")
+        short_waits = 0
+        while True:
+            resp = self._send(model, prompt, SYSTEM)
+            if resp.status_code == 200:
+                break
+            if resp.status_code != 429:
+                self._fail(resp, f"request to {model} failed")
+            hard, retry = quota_info(resp)
+            if hard or short_waits >= 2 or (retry is not None and retry > 70):
+                model = self._switch(model, "daily or zero limit" if hard else "rate limit")
+                short_waits = 0
+                continue
+            if model != self.model:  # another worker already switched
+                model = self.model
+                continue
+            wait = min(65, retry if retry is not None else 20) + random.random()
+            print(f"  Gemini: rate limit on {model}; waiting {wait:.0f}s")
+            time.sleep(wait)
+            short_waits += 1
         data = resp.json()
         parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
         return "".join(p.get("text", "") for p in parts)
@@ -297,15 +395,18 @@ def review(args, client=None):
             return {"id": str(r["id"]), "axis": r["axis"], "verdict": "", "reason": "unparseable reply",
                     "corrected_swaps": "", "corrected_synonyms": "", "model": client.model}
 
-        done = 0
-        with open(cache_path, "a", encoding="utf-8") as handle, ThreadPoolExecutor(args.workers) as pool:
-            for result in pool.map(ask, todo):
-                handle.write(json.dumps(result, ensure_ascii=False) + "\n")
-                handle.flush()
-                cache[(result["id"], result["axis"])] = result
-                done += 1
-                if done % 25 == 0:
-                    print(f"  {done}/{len(todo)}")
+        done, failure = 0, None
+        try:
+            with open(cache_path, "a", encoding="utf-8") as handle, ThreadPoolExecutor(args.workers) as pool:
+                for result in pool.map(ask, todo):
+                    handle.write(json.dumps(result, ensure_ascii=False) + "\n")
+                    handle.flush()
+                    cache[(result["id"], result["axis"])] = result
+                    done += 1
+                    if done % 25 == 0:
+                        print(f"  {done}/{len(todo)}")
+        except GeminiError as exc:
+            failure = exc
 
     for i, r in enumerate(rows):
         c = cache.get((str(r["id"]), r["axis"]))
@@ -320,6 +421,9 @@ def review(args, client=None):
     missing = int((frame["gemini_verdict"] == "").sum())
     if missing:
         print(f"  {missing} rows have no Gemini verdict (unparseable or not asked); re-run to retry them")
+    if todo and failure is not None:
+        print(f"\nSTOPPED: {failure.code if isinstance(failure.code, str) else failure}")
+        raise failure
     return frame
 
 
@@ -329,7 +433,7 @@ def main(argv=None):
     p.add_argument("--review", help="tagging_review.csv from `tag_posts.py tag`")
     p.add_argument("--out", help="the review CSV with Gemini's verdicts")
     p.add_argument("--model", default=DEFAULT_MODEL)
-    p.add_argument("--workers", type=int, default=4, help="parallel requests (the free tier allows ~10 a minute)")
+    p.add_argument("--workers", type=int, default=2, help="parallel requests; GEMINI_RPM paces them (default 8 a minute)")
     p.add_argument("--cache", default=None, help="reply cache (default <out>.cache.jsonl)")
     p.add_argument("--limit", type=int, default=None, help="ask for at most N new rows (a quick check)")
     args = p.parse_args(argv)
