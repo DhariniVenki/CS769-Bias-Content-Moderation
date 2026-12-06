@@ -51,6 +51,8 @@ class Config:
     base_model: str = "Qwen/Qwen3-4B"
     tagger_model: str = "Qwen/Qwen3-8B"
     heldout_words: tuple = ("autistic", "paraplegic")
+    reviewer: str = "local"            # second reviewer of the tags: "local" (open model on the GPU) or "gemini" (API)
+    reviewer_model: str = "microsoft/phi-4"   # local reviewer: another family than the Qwen3 tagger
     human_annotators: tuple = ("human",)       # rows on the human sheet; ("human", "both") = the proposal's 200 posts
     run_ablation: bool = False
     smoke: bool = False        # a ~20-30 min check with tiny sizes; writes only to *-smoke repos and runs_dir + "_smoke"
@@ -198,8 +200,12 @@ class Pipeline:
         return bool((pd.read_csv(out, keep_default_na=False, dtype=str)["gemini_verdict"] != "").all())
 
     def _gemini_cmd(self):
-        return [sys.executable, "-u", str(REPO / "tagging" / "gemini_review.py"), "--review",
-                str(self.ver / "tagging_review.csv"), "--out", str(self.ver / "review_gemini.csv")]
+        cmd = [sys.executable, "-u", str(REPO / "tagging" / "gemini_review.py"), "--review",
+               str(self.ver / "tagging_review.csv"), "--out", str(self.ver / "review_gemini.csv")]
+        if self.cfg.reviewer == "local":
+            cmd += ["--backend", "local", "--local-model", self.cfg.reviewer_model]
+        (self.ver / "reviewer.txt").write_text(self.cfg.reviewer_model if self.cfg.reviewer == "local" else "Gemini")
+        return cmd
 
     def _gemini_fallback(self, why):
         """Gemini must not block the run: go on with the verdicts we have (possibly none)."""
@@ -220,7 +226,10 @@ class Pipeline:
         """Gemini reviews every tagged row. With background=True it runs as a separate process while the GPU steps
         go on (it only calls the API); gemini_wait() collects it before the Δ needs its verdicts."""
         if self._gemini_done():
-            return self.skip("gemini_review", "every row has a Gemini verdict")
+            return self.skip("gemini_review", "every row has a reviewer verdict")
+        if background and self.cfg.reviewer == "local":
+            print(f"Second reviewer: {self.cfg.reviewer_model} on the GPU (≈ 10 min), before the training steps")
+            background = False
         if background:
             logs = self.ver / "logs"
             logs.mkdir(parents=True, exist_ok=True)

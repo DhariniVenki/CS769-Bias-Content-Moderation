@@ -348,6 +348,62 @@ class GeminiClient:
         return "".join(p.get("text", "") for p in parts)
 
 
+LOCAL_MODEL = "microsoft/phi-4"   # 14B, MIT licence, not gated; another family than the Qwen3 tagger
+
+
+class LocalReviewer:
+    """The same review with an open model on the local GPU (no API, no quota). Default microsoft/phi-4: a different
+    model family from the Qwen3-8B tagger, so the second opinion stays independent. bf16 needs ~30 GB of GPU memory
+    (A100 40/80 GB); smaller GPUs load it in 4-bit. Runs as its own process, so its memory is freed afterwards."""
+
+    def __init__(self, model=LOCAL_MODEL, quantization="auto", batch_size=16, max_new_tokens=320):
+        import torch
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from tag_posts import HFGenerator
+
+        if quantization == "auto":
+            mem = torch.cuda.get_device_properties(0).total_memory / 2**30 if torch.cuda.is_available() else 0
+            quantization = "none" if mem >= 38 else "4bit"
+        print(f"Local reviewer: {model} ({'bf16' if quantization == 'none' else '4-bit'})", flush=True)
+        self.model = model
+        self.generate = HFGenerator(model, quantization, batch_size, max_new_tokens=max_new_tokens,
+                                    token=os.environ.get("HF_TOKEN") or None, verbose=True)
+
+    def batch(self, prompts):
+        return self.generate([[{"role": "system", "content": SYSTEM}, {"role": "user", "content": p}] for p in prompts])
+
+
+def review_local(rows, todo, cache_path, reviewer, chunk=64):
+    """Batched local review of `todo`; one retry for unparseable replies; appends each chunk to the cache."""
+    out = {}
+    with open(cache_path, "a", encoding="utf-8") as handle:
+        for start in range(0, len(todo), chunk):
+            part = todo[start:start + chunk]
+            prompts = [build_prompt(r) for r in part]
+            replies = reviewer.batch(prompts)
+            results, retry = [], []
+            for r, reply in zip(part, replies):
+                try:
+                    results.append({"id": str(r["id"]), "axis": r["axis"], **parse(reply), "model": reviewer.model})
+                except (ValueError, json.JSONDecodeError) as exc:
+                    retry.append((r, str(exc)))
+            if retry:
+                again = reviewer.batch([build_prompt(r) + f"\n\nYour previous reply was not valid ({e}). "
+                                        "Reply with the JSON object only." for r, e in retry])
+                for (r, _), reply in zip(retry, again):
+                    try:
+                        results.append({"id": str(r["id"]), "axis": r["axis"], **parse(reply), "model": reviewer.model})
+                    except (ValueError, json.JSONDecodeError):
+                        results.append({"id": str(r["id"]), "axis": r["axis"], "verdict": "", "reason": "unparseable reply",
+                                        "corrected_swaps": "", "corrected_synonyms": "", "model": reviewer.model})
+            for res in results:
+                handle.write(json.dumps(res, ensure_ascii=False) + "\n")
+                out[(res["id"], res["axis"])] = res
+            handle.flush()
+            print(f"  reviewed {min(start + chunk, len(todo))}/{len(todo)}", flush=True)
+    return out
+
+
 def check_key(model=None, strict=False):
     """One-cell check: key type, available model, and one tiny request. Prints OK or the reason it fails. Does not
     raise unless strict=True, so a notebook's Run all goes on (the run continues without Gemini)."""
@@ -387,7 +443,13 @@ def review(args, client=None):
     print(f"{len(rows)} review rows; {sum(bool(c.get('verdict')) for c in cache.values())} already reviewed; "
           f"asking Gemini for {len(todo)}")
 
-    if todo:
+    if todo and getattr(args, "backend", "gemini") == "local":
+        reviewer = client or LocalReviewer(args.local_model, args.quantization, args.batch_size)
+        cache.update(review_local(rows, todo, cache_path, reviewer))
+        todo_done_locally = True
+    else:
+        todo_done_locally = False
+    if todo and not todo_done_locally:
         client = client or GeminiClient(args.model)
         client.resolve()  # pick the model (or fail with a clear reason) before starting the workers
 
@@ -429,7 +491,7 @@ def review(args, client=None):
     missing = int((frame["gemini_verdict"] == "").sum())
     if missing:
         print(f"  {missing} rows have no Gemini verdict (unparseable or not asked); re-run to retry them")
-    if todo and failure is not None:
+    if todo and not todo_done_locally and failure is not None:
         print(f"\nSTOPPED: {failure.code if isinstance(failure.code, str) else failure}")
         raise failure
     return frame
@@ -438,6 +500,11 @@ def review(args, client=None):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--check", action="store_true", help="only check the key: type, model, one tiny request")
+    p.add_argument("--backend", choices=("gemini", "local"), default=os.environ.get("REVIEW_BACKEND", "gemini"),
+                   help="gemini: the Gemini API; local: an open model on this GPU (--local-model)")
+    p.add_argument("--local-model", default=LOCAL_MODEL)
+    p.add_argument("--quantization", choices=("auto", "none", "4bit"), default="auto")
+    p.add_argument("--batch-size", type=int, default=16)
     p.add_argument("--review", help="tagging_review.csv from `tag_posts.py tag`")
     p.add_argument("--out", help="the review CSV with Gemini's verdicts")
     p.add_argument("--model", default=DEFAULT_MODEL)

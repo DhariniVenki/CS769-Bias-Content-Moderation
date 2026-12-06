@@ -122,3 +122,14 @@ def test_gemini_failure_does_not_block(tmp_path, monkeypatch):
     (pipe.ver / "tagged_posts_autopass.jsonl").write_text("{}\n")
     pipe.delta_preliminary()
     assert str(pipe.ver / "tagged_posts_autopass.jsonl") in calls[-1]
+
+
+def test_local_reviewer_command(tmp_path, monkeypatch):
+    pipe = run_all.Pipeline(run_all.Config(runs_dir=str(tmp_path)), hub=FakeHub())
+    calls = []
+    monkeypatch.setattr(pipe, "run", lambda name, cmd, folder="x", env=None: calls.append(cmd))
+    assert pipe.gemini_review(background=True) is True      # local: runs now (GPU), not in the background
+    cmd = calls[-1]
+    assert cmd[cmd.index("--backend") + 1] == "local" and cmd[cmd.index("--local-model") + 1] == "microsoft/phi-4"
+    assert (pipe.ver / "reviewer.txt").read_text() == "microsoft/phi-4"
+    assert getattr(pipe, "_gemini_proc", None) is None

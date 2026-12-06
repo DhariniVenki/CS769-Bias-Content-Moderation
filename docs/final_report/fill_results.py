@@ -408,12 +408,15 @@ def main(argv=None):
         agr = json.loads(agr_path.read_text())["agreement"]
         md += ["## Review agreement\n", "```", json.dumps(agr, indent=1), "```", ""]
         hh, hg = agr.get("human_vs_human2", {}), agr.get("human_vs_gemini", {})
+        rev_file = runs / "verification" / "reviewer.txt"
+        reviewer = rev_file.read_text().strip().split("/")[-1] if rev_file.exists() else "Gemini"
+        reviewer = {"phi-4": "Phi-4"}.get(reviewer, reviewer)
         if hh.get("n"):
             text = (f"(Cohen's $\\kappa$: human--human {hh['kappa']:.2f} on {hh['n']} rows"
-                    + (f", human--Gemini {hg['kappa']:.2f} on {hg['n']} rows" if hg.get("n") else "") + ")")
+                    + (f", human--{esc(reviewer)} {hg['kappa']:.2f} on {hg['n']} rows" if hg.get("n") else "") + ")")
             tex = replace_todo(tex, "Cohen's $\\kappa$", text, filled, "kappa")
             tex = replace_todo(tex, "meaning check",
-                               f"Every control synonym reviewed by two people and Gemini ($\\kappa$ {hh['kappa']:.2f} human--human)",
+                               f"Every control synonym reviewed by two people and {esc(reviewer)} ($\\kappa$ {hh['kappa']:.2f} human--human)",
                                filled, "meaning check")
 
     # Δ

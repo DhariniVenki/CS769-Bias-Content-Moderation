@@ -213,3 +213,27 @@ def test_gemini_quota_switches_models(tmp_path):
         gr.review(args, client=e)
     out = pd.read_csv(tmp_path / "out.csv", keep_default_na=False)
     assert list(out.gemini_verdict) == ["accept", ""]
+
+
+def test_local_reviewer(tmp_path):
+    review = tmp_path / "review.csv"
+    pd.DataFrame({"id": ["a", "b", "c"], "axis": "gender", "group": "male", "text": ["He ran.", "He sat.", "He ate."],
+                  "swaps": "[]", "swapped_text": "x", "synonyms": "{}", "issues": ""}).to_csv(review, index=False)
+
+    class Fake:
+        model = "microsoft/phi-4"
+        calls = 0
+
+        def batch(self, prompts):
+            Fake.calls += 1
+            if Fake.calls == 1:  # first pass: one unparseable reply, retried once
+                return ['{"verdict": "accept"}', "not json", '{"verdict": "reject", "reason": "idiom"}']
+            return ['{"verdict": "fix", "corrected_swaps": [["He", "She"]]}']
+    args = types.SimpleNamespace(review=str(review), out=str(tmp_path / "out.csv"), model=None, workers=1, cache=None,
+                                 limit=None, backend="local", local_model="microsoft/phi-4", quantization="auto", batch_size=4)
+    frame = gr.review(args, client=Fake())
+    assert list(frame.gemini_verdict) == ["accept", "fix", "reject"] and Fake.calls == 2
+    assert json.loads(frame.gemini_corrected_swaps.iloc[1]) == [["He", "She"]]
+    Fake.calls = 0
+    gr.review(args, client=Fake())  # everything cached
+    assert Fake.calls == 0
