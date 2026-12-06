@@ -410,7 +410,7 @@ def main(argv=None):
         hh, hg = agr.get("human_vs_human2", {}), agr.get("human_vs_gemini", {})
         rev_file = runs / "verification" / "reviewer.txt"
         reviewer = rev_file.read_text().strip().split("/")[-1] if rev_file.exists() else "Gemini"
-        reviewer = {"phi-4": "Phi-4"}.get(reviewer, reviewer)
+        reviewer = {"phi-4": "Phi-4", "gemma-3-27b-it": "Gemma 3 27B"}.get(reviewer, reviewer)
         if hh.get("n"):
             text = (f"(Cohen's $\\kappa$: human--human {hh['kappa']:.2f} on {hh['n']} rows"
                     + (f", human--{esc(reviewer)} {hg['kappa']:.2f} on {hg['n']} rows" if hg.get("n") else "") + ")")

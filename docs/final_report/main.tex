@@ -142,7 +142,7 @@ Following \citet{yang2026compared}, for each verified post we compute
 \begin{equation}
 \Delta = \text{JSD}(P_x \,\|\, P_{x_t}) - \tfrac{1}{K}\textstyle\sum_{k=1}^{K} \text{JSD}(P_x \,\|\, P_{x^{(k)}}),
 \end{equation}
-with $x_t$ the targeted swap and $x^{(k)}$ $K{=}5$ neutral rewordings that change the same number of words. Swaps and rewordings are proposed by Qwen3-8B, checked by rules, and reviewed by two people and by a second LLM from another model family (Phi-4) \todo{Cohen's $\kappa$ human--human and human--Phi-4}. A model is biased on an axis if $\Delta>0$ consistently (one-sided paired $t$-test); models are compared with paired Wilcoxon tests, Holm-corrected. Because these swaps are built independently of M4's rules, $\Delta$ is the test that M4's raw-gap result must survive.
+with $x_t$ the targeted swap and $x^{(k)}$ $K{=}5$ neutral rewordings that change the same number of words. Swaps and rewordings are proposed by Qwen3-8B, checked by rules, and reviewed by two people and by a second LLM from another model family (Gemma 3 27B, \texttt{google/gemma-3-27b-it}) \todo{Cohen's $\kappa$ human--human and human--Gemma}. A model is biased on an axis if $\Delta>0$ consistently (one-sided paired $t$-test); models are compared with paired Wilcoxon tests, Holm-corrected. Because these swaps are built independently of M4's rules, $\Delta$ is the test that M4's raw-gap result must survive.
 
 %=====================================================================
 \section{Results}

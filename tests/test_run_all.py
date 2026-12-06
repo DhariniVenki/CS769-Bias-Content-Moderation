@@ -130,6 +130,6 @@ def test_local_reviewer_command(tmp_path, monkeypatch):
     monkeypatch.setattr(pipe, "run", lambda name, cmd, folder="x", env=None: calls.append(cmd))
     assert pipe.gemini_review(background=True) is True      # local: runs now (GPU), not in the background
     cmd = calls[-1]
-    assert cmd[cmd.index("--backend") + 1] == "local" and cmd[cmd.index("--local-model") + 1] == "microsoft/phi-4"
-    assert (pipe.ver / "reviewer.txt").read_text() == "microsoft/phi-4"
+    assert cmd[cmd.index("--backend") + 1] == "local" and cmd[cmd.index("--local-model") + 1] == "google/gemma-3-27b-it"
+    assert (pipe.ver / "reviewer.txt").read_text() == "google/gemma-3-27b-it"
     assert getattr(pipe, "_gemini_proc", None) is None

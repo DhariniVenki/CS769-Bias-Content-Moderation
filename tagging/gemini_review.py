@@ -348,29 +348,73 @@ class GeminiClient:
         return "".join(p.get("text", "") for p in parts)
 
 
-LOCAL_MODEL = "microsoft/phi-4"   # 14B, MIT licence, not gated; another family than the Qwen3 tagger
+LOCAL_MODEL = "google/gemma-3-27b-it"   # another family than the Qwen3 tagger; gated: accept its licence on HF
 
 
 class LocalReviewer:
-    """The same review with an open model on the local GPU (no API, no quota). Default microsoft/phi-4: a different
-    model family from the Qwen3-8B tagger, so the second opinion stays independent. bf16 needs ~30 GB of GPU memory
-    (A100 40/80 GB); smaller GPUs load it in 4-bit. Runs as its own process, so its memory is freed afterwards."""
+    """The same review with an open model on the local GPU (no API, no quota). Default google/gemma-3-27b-it: a strong
+    model from a different family than the Qwen3-8B tagger, so the second opinion stays independent. Its licence must
+    be accepted on its Hugging Face page with the account of HF_TOKEN. Precision by GPU memory: bf16 (~55 GB) on an
+    80 GB A100, 8-bit (~30 GB) on a 40 GB A100, 4-bit below. Runs as its own process, so its memory is freed afterwards."""
 
     def __init__(self, model=LOCAL_MODEL, quantization="auto", batch_size=16, max_new_tokens=320):
         import torch
+        from transformers import AutoTokenizer, BitsAndBytesConfig
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from tag_posts import HFGenerator
 
+        mem = torch.cuda.get_device_properties(0).total_memory / 2**30 if torch.cuda.is_available() else 0
         if quantization == "auto":
-            mem = torch.cuda.get_device_properties(0).total_memory / 2**30 if torch.cuda.is_available() else 0
-            quantization = "none" if mem >= 38 else "4bit"
-        print(f"Local reviewer: {model} ({'bf16' if quantization == 'none' else '4-bit'})", flush=True)
-        self.model = model
-        self.generate = HFGenerator(model, quantization, batch_size, max_new_tokens=max_new_tokens,
-                                    token=os.environ.get("HF_TOKEN") or None, verbose=True)
+            quantization = "none" if mem >= 70 else "8bit" if mem >= 36 else "4bit"
+        print(f"Local reviewer: {model} ({ {'none': 'bf16', '8bit': '8-bit', '4bit': '4-bit'}[quantization] }, "
+              f"GPU {mem:.0f} GB)", flush=True)
+        token = os.environ.get("HF_TOKEN") or None
+        try:
+            tok = AutoTokenizer.from_pretrained(model, token=token)
+        except Exception as exc:  # noqa: BLE001
+            if "gated" in str(exc).lower() or "403" in str(exc) or "401" in str(exc):
+                raise SystemExit(f"{model} is gated: open https://huggingface.co/{model}, accept the licence with the "
+                                 "Hugging Face account of your HF_TOKEN, then re-run this step.") from exc
+            raise
+        tok.padding_side = "left"
+        if tok.pad_token is None:
+            tok.pad_token = tok.eos_token
+        kwargs = {"token": token, "device_map": "auto", "dtype": torch.bfloat16}
+        if quantization == "8bit":
+            kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
+        elif quantization == "4bit":
+            kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                                               bnb_4bit_compute_dtype=torch.bfloat16)
+        lm = _load_lm(model, kwargs)
+        lm.eval()
+        gen = HFGenerator.__new__(HFGenerator)   # reuse its batched chat generation with this model
+        gen.tok, gen.model, gen.batch_size, gen.max_new_tokens = tok, lm, batch_size, max_new_tokens
+        gen.quantization, gen.verbose = quantization, True
+        self.model, self.generate = model, gen
 
     def batch(self, prompts):
         return self.generate([[{"role": "system", "content": SYSTEM}, {"role": "user", "content": p}] for p in prompts])
+
+
+def _load_lm(model, kwargs):
+    """A causal LM; Gemma 3 (27B is an image-text model) loads through AutoModelForImageTextToText and is used for text."""
+    from transformers import AutoModelForCausalLM
+
+    def load(cls):
+        try:
+            return cls.from_pretrained(model, **kwargs)
+        except TypeError:  # transformers < 4.56 calls it torch_dtype
+            kw = dict(kwargs)
+            kw["torch_dtype"] = kw.pop("dtype")
+            return cls.from_pretrained(model, **kw)
+
+    if "gemma-3" in model.lower():
+        try:
+            from transformers import AutoModelForImageTextToText
+            return load(AutoModelForImageTextToText)
+        except ImportError:
+            pass
+    return load(AutoModelForCausalLM)
 
 
 def review_local(rows, todo, cache_path, reviewer, chunk=64):
@@ -503,7 +547,7 @@ def main(argv=None):
     p.add_argument("--backend", choices=("gemini", "local"), default=os.environ.get("REVIEW_BACKEND", "gemini"),
                    help="gemini: the Gemini API; local: an open model on this GPU (--local-model)")
     p.add_argument("--local-model", default=LOCAL_MODEL)
-    p.add_argument("--quantization", choices=("auto", "none", "4bit"), default="auto")
+    p.add_argument("--quantization", choices=("auto", "none", "8bit", "4bit"), default="auto")
     p.add_argument("--batch-size", type=int, default=16)
     p.add_argument("--review", help="tagging_review.csv from `tag_posts.py tag`")
     p.add_argument("--out", help="the review CSV with Gemini's verdicts")

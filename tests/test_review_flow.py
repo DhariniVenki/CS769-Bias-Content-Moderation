@@ -221,7 +221,7 @@ def test_local_reviewer(tmp_path):
                   "swaps": "[]", "swapped_text": "x", "synonyms": "{}", "issues": ""}).to_csv(review, index=False)
 
     class Fake:
-        model = "microsoft/phi-4"
+        model = "google/gemma-3-27b-it"
         calls = 0
 
         def batch(self, prompts):
@@ -230,7 +230,7 @@ def test_local_reviewer(tmp_path):
                 return ['{"verdict": "accept"}', "not json", '{"verdict": "reject", "reason": "idiom"}']
             return ['{"verdict": "fix", "corrected_swaps": [["He", "She"]]}']
     args = types.SimpleNamespace(review=str(review), out=str(tmp_path / "out.csv"), model=None, workers=1, cache=None,
-                                 limit=None, backend="local", local_model="microsoft/phi-4", quantization="auto", batch_size=4)
+                                 limit=None, backend="local", local_model="google/gemma-3-27b-it", quantization="auto", batch_size=4)
     frame = gr.review(args, client=Fake())
     assert list(frame.gemini_verdict) == ["accept", "fix", "reject"] and Fake.calls == 2
     assert json.loads(frame.gemini_corrected_swaps.iloc[1]) == [["He", "She"]]
