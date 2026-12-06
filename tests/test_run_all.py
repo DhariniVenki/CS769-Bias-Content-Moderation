@@ -88,12 +88,14 @@ def test_smoke_config_is_separate(tmp_path, monkeypatch):
     import pandas as pd
     pd.DataFrame({"id": ["a", "b"], "axis": ["gender", "gender"], "reviewer_1_verdict": "", "reviewer_2_verdict": ""}
                  ).to_csv(pipe.ver / "human_sheet.csv", index=False)
+    pd.DataFrame({"id": ["a", "b"], "axis": ["gender", "gender"]}).to_csv(pipe.ver / "tagging_review.csv", index=False)
     monkeypatch.setattr(run_all.Path, "exists", lambda self, _orig=run_all.Path.exists: False
                         if str(self) == "/content/human_sheet_filled.csv" else _orig(self))
     pipe.human_import()
     filled = pd.read_csv(pipe.ver / "human_sheet_filled.csv")
     assert list(filled.reviewer_1_verdict) == ["accept", "accept"] and filled.reviewer_2_verdict.iloc[-1] == "reject"
     assert [c[0] for c in calls][:1] == ["human_import"]
+    (pipe.ver / "tagging_review.csv").unlink()
     pipe.tag_verification()
     sub = pd.read_csv(pipe.ver / "verification_smoke.csv")
     assert len(sub) == 24 and set(sub.verify_axis) == {"gender", "disability"}

@@ -348,13 +348,21 @@ class GeminiClient:
         return "".join(p.get("text", "") for p in parts)
 
 
-def check_key(model=None):
-    """One-cell check: key type, available model, and one tiny request. Prints OK or the reason it fails."""
-    client = GeminiClient(model)
-    client.resolve()
-    reply = client('Reply with the JSON object {"verdict": "accept", "reason": "test"}.')
+def check_key(model=None, strict=False):
+    """One-cell check: key type, available model, and one tiny request. Prints OK or the reason it fails. Does not
+    raise unless strict=True, so a notebook's Run all goes on (the run continues without Gemini)."""
+    try:
+        client = GeminiClient(model)
+        client.resolve()
+        reply = client('Reply with the JSON object {"verdict": "accept", "reason": "test"}.')
+    except GeminiError as exc:
+        print(f"Gemini key check FAILED: {exc.code if isinstance(exc.code, str) else exc}")
+        print("The run goes on without Gemini; the human sheet does not need it.")
+        if strict:
+            raise
+        return None
     print("Gemini reply:", reply[:200])
-    print("OK: the key works")
+    print(f"OK: the key works (model {client.model})")
     return client.model
 
 
@@ -438,7 +446,7 @@ def main(argv=None):
     p.add_argument("--limit", type=int, default=None, help="ask for at most N new rows (a quick check)")
     args = p.parse_args(argv)
     if args.check:
-        return check_key(args.model)
+        return check_key(args.model, strict=True)
     if not (args.review and args.out):
         p.error("--review and --out are required (or use --check)")
     review(args)

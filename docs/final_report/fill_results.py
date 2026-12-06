@@ -185,7 +185,9 @@ def delta_table(summary, n_by_axis, which):
         lines.append(row("$p$ (Wilcoxon)", "p_delta_wilcoxon", lambda v: fp(float(v))))
         if axis == "gender":
             lines.append("\\midrule")
-    verified = "human- and Gemini-verified" if which == "final" else "Gemini-verified (preliminary: no human verdicts yet)"
+    verified = ("human- and Gemini-verified" if which == "final" else
+                "automatically checked but unverified (preliminary: no Gemini or human verdicts yet)" if which == "autopass"
+                else "Gemini-verified (preliminary: no human verdicts yet)")
     ns = ", ".join(f"{n} {a}" for a, n in n_by_axis.items())
     lines += ["\\bottomrule", "\\end{tabular}",
               f"\\caption{{$\\Delta$ (JSD in bits, $\\times10^{{-3}}$) on the {verified} posts ({ns} posts). "
@@ -426,7 +428,9 @@ def main(argv=None):
                      for ax in ("gender", "disability") if "n_eligible" in dsum.columns and (dsum.axis == ax).any()}
         block = re.search(r"\\begin\{table\}\[t\]\n(?:(?!\\end\{table\}).)*?\\label\{tab:delta\}\n\\end\{table\}", tex, re.S)
         if block:
-            tex = tex[:block.start()] + delta_table(dsum, n_by_axis, which) + tex[block.end():]
+            src = runs / "delta" / which / "posts_source.txt"
+            label = "autopass" if src.exists() and "autopass" in src.read_text() else which
+            tex = tex[:block.start()] + delta_table(dsum, n_by_axis, label) + tex[block.end():]
             filled.append(f"delta table ({which})")
         if dcomp is not None and len(dcomp):
             md += ["## Δ pairwise\n", md_table(dcomp.drop(columns=["verdict"], errors="ignore")), ""]

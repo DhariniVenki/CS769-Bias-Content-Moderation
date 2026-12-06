@@ -8,17 +8,19 @@ Steps (results repo folder in brackets):
 
  1. m2_upload        copy Gayathri's final M2 from the Drive shortcut and push it to <you>/kqv-m2-qwen3-4b
  2. tag_verification Qwen3-8B tags verification_300.csv (swaps + control synonyms)        [verification/]
- 3. gemini_review    Gemini API reviews every tagged row                                  [verification/]
- 4. human_sheet      the clean sheet for the two human reviewers                          [verification/]
+ 3. human_sheet      the clean sheet for the two human reviewers (from the tags; no Gemini)  [verification/]
+ 4. gemini_review    Gemini API reviews every tagged row, in the background                [verification/]
  5. twins            export the M4 samples, Qwen3-8B twins of their disability posts      [llm_twins/]
  6. train_m4s        M4-rules, M4-LLM (model repos), re-score M2                          [llm_twins/]
  7. m4_holdout       M4-holdout (held-out words)                                          [llm_twins/]
  8. tables           coverage, transfer, controls, quality tables + figure               [llm_twins/]
- 9. delta_preliminary Δ for M0-M4 on the Gemini-verified posts                            [delta/preliminary/]
+ 9. gemini_wait + delta_preliminary  Δ for M0-M4 on the Gemini-verified posts              [delta/preliminary/]
 10. ablation         (off by default) M4 with --pair-weight 0: augmentation only           [ablation/]
 11. human_import     the filled sheet -> final verdicts, Cohen's κ                         [verification/]
 12. delta_final      Δ on the human+Gemini-verified posts                                  [delta/final/]
 13. fill_report      the report's and poster's numbers from the tables                    [report/]
+
+If Gemini fails (quota, key), the run goes on without its verdicts; the human sheet never needs them.
 """
 
 from __future__ import annotations
@@ -85,8 +87,11 @@ class Pipeline:
         self.twins = {s: self.twins_dir / f"twins_{s}{sfx}.csv" for s in ("train", "val", "test")}
         for d in (self.twins_dir, self.ver, self.delta, self.runs / "ablation", self.runs / "report"):
             d.mkdir(parents=True, exist_ok=True)
-        for folder in ("llm_twins", "verification", "delta", "ablation", "report"):
-            self.hub.fetch(folder, self.runs)   # earlier results: finished steps are skipped
+        if cfg.smoke:   # a smoke run always starts from scratch (on a fresh runtime), so it tests every step
+            print("SMOKE_TEST: not resuming from the Hub; every step runs on tiny data")
+        else:
+            for folder in ("llm_twins", "verification", "delta", "ablation", "report"):
+                self.hub.fetch(folder, self.runs)   # earlier results: finished steps are skipped
         print("results:", self.hub.url(self.hub.results_repo, "dataset"))
 
     # ------------------------------------------------------------ helpers
@@ -185,28 +190,68 @@ class Pipeline:
         self.save("verification")
         return True
 
-    def gemini_review(self):
+    def _gemini_done(self):
         out = self.ver / "review_gemini.csv"
-        if out.exists():
+        if not out.exists():
+            return False
+        import pandas as pd
+        return bool((pd.read_csv(out, keep_default_na=False, dtype=str)["gemini_verdict"] != "").all())
+
+    def _gemini_cmd(self):
+        return [sys.executable, "-u", str(REPO / "tagging" / "gemini_review.py"), "--review",
+                str(self.ver / "tagging_review.csv"), "--out", str(self.ver / "review_gemini.csv")]
+
+    def _gemini_fallback(self, why):
+        """Gemini must not block the run: go on with the verdicts we have (possibly none)."""
+        out = self.ver / "review_gemini.csv"
+        if not out.exists():
             import pandas as pd
-            if (pd.read_csv(out, keep_default_na=False, dtype=str)["gemini_verdict"] != "").all():
-                return self.skip("gemini_review", "every row has a Gemini verdict")
+            review = pd.read_csv(self.ver / "tagging_review.csv", keep_default_na=False, dtype=str)
+            for col in ("gemini_verdict", "gemini_corrected_swaps", "gemini_corrected_synonyms", "gemini_reason"):
+                if col not in review.columns:
+                    review[col] = ""
+            review.to_csv(out, index=False)
+        print(f"\nWARNING: the Gemini review did not finish ({why}). Going on without the missing Gemini verdicts. "
+              "Run `pipe.gemini_review(); pipe.gemini_wait()` later (e.g. after the daily quota resets) to fill them "
+              "in; finished rows are kept. Then re-run the last cells.")
+        self.save("verification")
+
+    def gemini_review(self, background=False):
+        """Gemini reviews every tagged row. With background=True it runs as a separate process while the GPU steps
+        go on (it only calls the API); gemini_wait() collects it before the Δ needs its verdicts."""
+        if self._gemini_done():
+            return self.skip("gemini_review", "every row has a Gemini verdict")
+        if background:
+            logs = self.ver / "logs"
+            logs.mkdir(parents=True, exist_ok=True)
+            self._gemini_log = logs / f"gemini_review_{datetime.now():%Y%m%d_%H%M%S}.log"
+            self._gemini_proc = subprocess.Popen(self._gemini_cmd(), stdout=open(self._gemini_log, "w"),
+                                                 stderr=subprocess.STDOUT, env={**os.environ, "PYTHONUNBUFFERED": "1"})
+            print(f"Gemini review started in the background; log: {self._gemini_log}")
+            return True
         try:
-            self.run("gemini_review", [sys.executable, "-u", str(REPO / "tagging" / "gemini_review.py"), "--review",
-                                       str(self.ver / "tagging_review.csv"), "--out", str(out)], "verification")
+            self.run("gemini_review", self._gemini_cmd(), "verification")
         except RuntimeError as exc:
-            # Gemini must not block the GPU steps: go on with the verdicts we have (possibly none). The human sheet
-            # does not need them; re-running this step later asks only for the missing rows.
-            if not out.exists():
-                import pandas as pd
-                review = pd.read_csv(self.ver / "tagging_review.csv", keep_default_na=False, dtype=str)
-                for col in ("gemini_verdict", "gemini_corrected_swaps", "gemini_corrected_synonyms", "gemini_reason"):
-                    review[col] = review.get(col, "")
-                review.to_csv(out, index=False)
-            print(f"\nWARNING: the Gemini review did not finish ({exc}). Going on without the missing Gemini verdicts. "
-                  "Re-run this cell later (e.g. after the daily quota resets) to fill them in; then re-run "
-                  "delta_preliminary / the last three cells.")
-            self.save("verification")
+            self._gemini_fallback(exc)
+            return False
+        self.save("verification")
+        return True
+
+    def gemini_wait(self):
+        """Wait for the background Gemini review (or run it now if none is running)."""
+        proc = getattr(self, "_gemini_proc", None)
+        if proc is None:
+            return self.gemini_review()
+        print("waiting for the Gemini review ...", flush=True)
+        code = proc.wait()
+        self._gemini_proc = None
+        print("".join(self._gemini_log.read_text(encoding="utf-8").splitlines(True)[-15:]))
+        try:
+            self.hub.push_file(self._gemini_log, f"verification/logs/{self._gemini_log.name}", "gemini_review log")
+        except Exception as exc:  # noqa: BLE001 - a log upload must not stop the run
+            print("log upload failed:", exc)
+        if code != 0:
+            self._gemini_fallback(f"exit {code}; see {self._gemini_log}")
             return False
         self.save("verification")
         return True
@@ -215,7 +260,7 @@ class Pipeline:
         sheet = self.ver / "human_sheet.csv"
         if not sheet.exists():
             self.run("human_sheet", [sys.executable, "-u", self.tagger, "human-sheet", "--review",
-                                     str(self.ver / "review_gemini.csv"), "--out", str(sheet), "--annotators",
+                                     str(self.ver / "tagging_review.csv"), "--out", str(sheet), "--annotators",
                                      *self.cfg.human_annotators], "verification")
             self.save("verification")
         print(f"Human review sheet: {self.hub.url(self.hub.results_repo, 'dataset')}/blob/main/verification/human_sheet.csv")
@@ -233,9 +278,16 @@ class Pipeline:
             if path.exists() and "twin_ok" in path.read_text(encoding="utf-8").split("\n", 1)[0]:
                 print(f"{path.name} exists, skipping")
                 continue  # (a twins file in the earlier format, without twin_ok, is tagged again)
-            self.run(f"tag_{s}", [sys.executable, "-u", self.tagger, "twins", "--input", str(self.samples / f"{s}_sample.csv"),
+            src = self.samples / f"{s}_sample.csv"
+            if self.cfg.smoke:  # 40 disability posts per split, so M4-LLM has twins to train on
+                import pandas as pd
+                f = pd.read_csv(src, keep_default_na=False, dtype=str)
+                dis = f["disability_terms"].str.strip().ne("") | f["axis"].isin(["disability", "both"])
+                src = self.samples / f"{s}_sample_smoke.csv"
+                f[dis].head(40).to_csv(src, index=False)
+            self.run(f"tag_{s}", [sys.executable, "-u", self.tagger, "twins", "--input", str(src),
                                   "--out", str(path), "--axes", "disability", "--model", self.cfg.tagger_model,
-                                  "--batch-size", "32", *(["--limit", "40"] if self.cfg.smoke else [])])
+                                  "--batch-size", "32"])
             self.save("llm_twins")
         self.save("llm_twins")
 
@@ -284,8 +336,10 @@ class Pipeline:
 
     def _delta(self, posts, out_name):
         out = self.delta / out_name
-        if (out / "delta_summary.csv").exists():
-            return self.skip(f"delta_{out_name}", f"delta/{out_name}/delta_summary.csv exists")
+        source = out / "posts_source.txt"
+        if (out / "delta_summary.csv").exists() and source.exists() and source.read_text().strip() == Path(posts).name:
+            return self.skip(f"delta_{out_name}", f"delta/{out_name} is done on {Path(posts).name}")
+        shutil.rmtree(out, ignore_errors=True)
         h = self.hub.repo_id
         extra = []
         for model_id, key in (("M4-LLM", "m4_llm"), ("M4-holdout", "m4_holdout")):
@@ -302,19 +356,24 @@ class Pipeline:
         if extra:
             cmd += ["--extra", *extra]
         self.run(f"delta_{out_name}", cmd, "delta")
+        out.mkdir(parents=True, exist_ok=True)
+        source.write_text(Path(posts).name)
         self.save("delta")
         return True
 
     def delta_preliminary(self):
         """Δ on the posts Gemini accepted or fixed (no human verdicts yet): a first look, replaced by delta_final."""
         posts = self.ver / "verified_posts_gemini.jsonl"
-        if not posts.exists():
-            self._finalize(self.ver / "review_gemini.csv", posts)
+        review = self.ver / "review_gemini.csv"
+        stamp = self.ver / "verified_posts_gemini.source"
+        digest = _digest(review)
+        if not posts.exists() or not stamp.exists() or stamp.read_text().strip() != digest:
+            self._finalize(review, posts)
+            stamp.write_text(digest)
             self.save("verification")
         if not posts.read_text(encoding="utf-8").strip():  # no Gemini verdicts yet: the posts that pass the rule checks
             print("No Gemini-verified posts (the Gemini review has not run); the preliminary Δ uses the posts whose "
                   "tags pass the automatic checks (tagged_posts_autopass.jsonl, unverified).")
-            posts.unlink()  # so a later run with Gemini verdicts finalizes again
             return self._delta(self.ver / "tagged_posts_autopass.jsonl", "preliminary")
         return self._delta(posts, "preliminary")
 
@@ -352,7 +411,9 @@ class Pipeline:
                   "three cells again. Until then the report uses the preliminary Δ (Gemini verdicts only).")
             return False
         import hashlib
-        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        if not (self.ver / "review_gemini.csv").exists():
+            self._gemini_fallback("it has not run")
+        digest = hashlib.sha256(target.read_bytes() + (self.ver / "review_gemini.csv").read_bytes()).hexdigest()
         stamp = self.ver / "human_sheet_filled.sha256"
         if final.exists() and stamp.exists() and stamp.read_text().strip() == digest:
             return self.skip("human_import", "this filled sheet is already imported")
@@ -399,6 +460,11 @@ class Pipeline:
         return out
 
 
+def _digest(path):
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest() if Path(path).exists() else ""
+
+
 def _colab_download(path):
     if "google.colab" in sys.modules and Path(path).exists():
         from google.colab import files
@@ -415,8 +481,8 @@ def main(argv=None):
     p.add_argument("--ablation", action="store_true")
     a = p.parse_args(argv)
     pipe = Pipeline(Config(runs_dir=a.runs_dir, smoke=a.smoke, run_ablation=a.ablation))
-    order = ["m2_upload", "tag_verification", "gemini_review", "human_sheet", "twins_step", "train_m4s", "m4_holdout",
-             "tables", "delta_preliminary", "ablation", "human_import", "delta_final", "fill_report"]
+    order = ["m2_upload", "tag_verification", "human_sheet", "gemini_review", "twins_step", "train_m4s", "m4_holdout",
+             "tables", "gemini_wait", "delta_preliminary", "ablation", "human_import", "delta_final", "fill_report"]
     for step in (order if a.steps == ["all"] else a.steps):
         getattr(pipe, step)()
 
