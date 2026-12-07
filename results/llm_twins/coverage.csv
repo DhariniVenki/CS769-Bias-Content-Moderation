@@ -1,0 +1,4 @@
+split,disability posts,usable LLM twins,usable share,not about a person (LLM),group-specific (LLM),other unusable
+train,3555,242,0.068,2238,907,168
+val,508,35,0.069,332,121,20
+test,1017,55,0.054,654,258,50

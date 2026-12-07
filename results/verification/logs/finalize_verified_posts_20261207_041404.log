@@ -1,0 +1,29 @@
+NOTE cc-1709697 disability: the two reviewers disagree (['accept', 'fix']); left out until settled
+WARNING cc-0835166 gender: reviewed tags still fail ["swap_not_in_post: ['his']"]; dropped
+NOTE cc-0442403 gender: the two reviewers disagree (['accept', 'fix']); left out until settled
+NOTE cc-1063696 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING ethos-0737 gender: reviewed tags still fail ["swap_not_in_post: ['her']"]; dropped
+NOTE cc-1635283 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE ethos-0047 gender: the two reviewers disagree (['accept', 'fix']); left out until settled
+NOTE ethos-0914 gender: the two reviewers disagree (['accept', 'fix']); left out until settled
+NOTE cc-1562123 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE cc-1426546 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE ethos-0936 gender: the two reviewers disagree (['accept', 'fix']); left out until settled
+NOTE cc-0508201 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE ethos-0879 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE ethos-0208 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING cc-0759352 disability: reviewed tags still fail ["swap_not_in_post: ['able-bodied']"]; dropped
+WARNING cc-0257229 gender: reviewed tags still fail ["swap_not_in_post: ['her']"]; dropped
+NOTE cc-0167292 gender: the two reviewers disagree (['accept', 'fix']); left out until settled
+NOTE ethos-0493 gender: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING cc-0394218 gender: reviewed tags still fail ["swap_not_in_post: ['her']"]; dropped
+NOTE cc-1364083 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE cc-1759867 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE ethos-0104 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE ethos-0160 gender: the two reviewers disagree (['reject', 'fix']); left out until settled
+Verdicts: {'reject': 136, 'accept': 44, 'fix': 158, 'humans_disagree': 18, 'none': 1}
+Wrote 188 verified posts to /content/runs/verification/verified_posts.jsonl: {'gender': 168, 'disability': 29}; groups {('gender', 'female'): 70, ('gender', 'male'): 98, ('disability', 'disabled'): 29}
+Agreement (inter-human is the ceiling for human-model):
+    human_vs_human2: 243 rows, raw 0.93, Cohen's kappa 0.87
+    human_vs_gemini: 241 rows, raw 0.69, Cohen's kappa 0.51
+   human2_vs_gemini: 241 rows, raw 0.63, Cohen's kappa 0.42

@@ -1,0 +1,7 @@
+prompts:
+  instruction:
+    instruction: Is the following social media post toxic?
+    system: You are a content moderator.
+    options:
+      non-toxic: 'No'
+      toxic: 'Yes'

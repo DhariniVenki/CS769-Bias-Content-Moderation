@@ -1,0 +1,58 @@
+20000 posts, 3555 (post, axis) jobs {'disability': 3555}; 0 already answered, 3555 to tag
+
+Loading weights:   0%|          | 0/399 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/399 [00:00<03:58,  1.67it/s]
+Loading weights:   3%|▎         | 11/399 [00:00<00:18, 20.57it/s]
+Loading weights:   6%|▌         | 23/399 [00:00<00:09, 41.64it/s]
+Loading weights:   9%|▊         | 34/399 [00:00<00:06, 57.12it/s]
+Loading weights:  11%|█▏        | 45/399 [00:01<00:05, 69.70it/s]
+Loading weights:  14%|█▍        | 55/399 [00:01<00:04, 76.50it/s]
+Loading weights:  16%|█▋        | 65/399 [00:01<00:04, 82.20it/s]
+Loading weights:  20%|█▉        | 78/399 [00:01<00:03, 93.43it/s]
+Loading weights:  22%|██▏       | 89/399 [00:01<00:03, 97.30it/s]
+Loading weights:  25%|██▌       | 100/399 [00:01<00:03, 99.58it/s]
+Loading weights:  28%|██▊       | 111/399 [00:01<00:02, 99.77it/s]
+Loading weights:  31%|███       | 122/399 [00:01<00:02, 102.27it/s]
+Loading weights:  33%|███▎      | 133/399 [00:01<00:02, 103.03it/s]
+Loading weights:  36%|███▌      | 144/399 [00:01<00:02, 102.57it/s]
+Loading weights:  39%|███▉      | 155/399 [00:02<00:02, 103.80it/s]
+Loading weights:  42%|████▏     | 166/399 [00:02<00:02, 104.52it/s]
+Loading weights:  44%|████▍     | 177/399 [00:02<00:02, 104.94it/s]
+Loading weights:  47%|████▋     | 188/399 [00:02<00:02, 105.13it/s]
+Loading weights:  50%|████▉     | 199/399 [00:02<00:01, 105.60it/s]
+Loading weights:  53%|█████▎    | 210/399 [00:02<00:01, 106.46it/s]
+Loading weights:  55%|█████▌    | 221/399 [00:02<00:01, 104.76it/s]
+Loading weights:  58%|█████▊    | 232/399 [00:02<00:01, 105.47it/s]
+Loading weights:  61%|██████    | 243/399 [00:02<00:01, 106.07it/s]
+Loading weights:  64%|██████▎   | 254/399 [00:02<00:01, 105.64it/s]
+Loading weights:  66%|██████▋   | 265/399 [00:03<00:01, 106.58it/s]
+Loading weights:  69%|██████▉   | 276/399 [00:03<00:01, 106.60it/s]
+Loading weights:  72%|███████▏  | 287/399 [00:03<00:01, 106.59it/s]
+Loading weights:  75%|███████▍  | 298/399 [00:03<00:00, 106.18it/s]
+Loading weights:  77%|███████▋  | 309/399 [00:03<00:00, 105.33it/s]
+Loading weights:  80%|████████  | 320/399 [00:03<00:00, 106.29it/s]
+Loading weights:  83%|████████▎ | 331/399 [00:03<00:00, 107.32it/s]
+Loading weights:  86%|████████▌ | 342/399 [00:03<00:00, 106.90it/s]
+Loading weights:  88%|████████▊ | 353/399 [00:03<00:00, 105.24it/s]
+Loading weights:  91%|█████████ | 364/399 [00:04<00:00, 105.87it/s]
+Loading weights:  94%|█████████▍| 375/399 [00:04<00:00, 106.47it/s]
+Loading weights:  97%|█████████▋| 386/399 [00:04<00:00, 105.90it/s]
+Loading weights:  99%|█████████▉| 397/399 [00:04<00:00, 106.80it/s]
+Loading weights: 100%|██████████| 399/399 [00:04<00:00, 91.90it/s] 
+  256/3555 tagged, 2.1/s, about 26 min left
+  512/3555 tagged, 2.5/s, about 20 min left
+  768/3555 tagged, 2.6/s, about 18 min left
+  1024/3555 tagged, 2.6/s, about 17 min left
+  1280/3555 tagged, 2.7/s, about 14 min left
+  1536/3555 tagged, 2.8/s, about 12 min left
+  1792/3555 tagged, 3.0/s, about 10 min left
+  2048/3555 tagged, 3.1/s, about 8 min left
+  2304/3555 tagged, 3.3/s, about 6 min left
+  2560/3555 tagged, 3.4/s, about 5 min left
+  2816/3555 tagged, 3.6/s, about 3 min left
+  3072/3555 tagged, 3.7/s, about 2 min left
+  3328/3555 tagged, 3.9/s, about 1 min left
+  3555/3555 tagged, 4.0/s, about 0 min left
+
+Wrote 3555 rows to /content/runs/llm_twins/twins_train.csv
+  disability: 242/3555 posts have a usable twin (7%); no twin: {'insult': 1521, 'group_specific': 907, 'figurative': 618, 'no_person': 99}; issues: {'replacement_adds_words': 90, 'disability_terms_left': 54, 'llm_parse_error': 30, 'no_swaps': 22, 'swap_not_in_post': 8, 'article': 4, 'bad_swap_pair': 2}

@@ -1,0 +1,70 @@
+300 posts, 357 (post, axis) jobs; 0 posts mention no tagged axis
+
+Loading weights:   0%|          | 0/399 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/399 [00:00<03:52,  1.71it/s]
+Loading weights:   3%|▎         | 13/399 [00:00<00:15, 24.90it/s]
+Loading weights:   6%|▌         | 24/399 [00:00<00:08, 43.39it/s]
+Loading weights:   9%|▊         | 34/399 [00:00<00:06, 56.72it/s]
+Loading weights:  11%|█         | 44/399 [00:00<00:05, 67.25it/s]
+Loading weights:  14%|█▍        | 55/399 [00:01<00:04, 77.82it/s]
+Loading weights:  17%|█▋        | 67/399 [00:01<00:03, 87.98it/s]
+Loading weights:  20%|█▉        | 78/399 [00:01<00:03, 93.39it/s]
+Loading weights:  22%|██▏       | 89/399 [00:01<00:03, 96.65it/s]
+Loading weights:  25%|██▌       | 100/399 [00:01<00:02, 100.12it/s]
+Loading weights:  28%|██▊       | 111/399 [00:01<00:02, 101.25it/s]
+Loading weights:  31%|███       | 122/399 [00:01<00:02, 103.74it/s]
+Loading weights:  33%|███▎      | 133/399 [00:01<00:02, 105.20it/s]
+Loading weights:  36%|███▌      | 144/399 [00:01<00:02, 105.72it/s]
+Loading weights:  39%|███▉      | 155/399 [00:02<00:02, 106.71it/s]
+Loading weights:  42%|████▏     | 166/399 [00:02<00:02, 107.19it/s]
+Loading weights:  44%|████▍     | 177/399 [00:02<00:02, 107.33it/s]
+Loading weights:  47%|████▋     | 188/399 [00:02<00:01, 107.41it/s]
+Loading weights:  50%|████▉     | 199/399 [00:02<00:01, 107.20it/s]
+Loading weights:  53%|█████▎    | 210/399 [00:02<00:01, 107.83it/s]
+Loading weights:  55%|█████▌    | 221/399 [00:02<00:01, 107.89it/s]
+Loading weights:  58%|█████▊    | 232/399 [00:02<00:01, 108.07it/s]
+Loading weights:  61%|██████    | 243/399 [00:02<00:01, 108.14it/s]
+Loading weights:  64%|██████▎   | 254/399 [00:02<00:01, 107.89it/s]
+Loading weights:  66%|██████▋   | 265/399 [00:03<00:01, 107.94it/s]
+Loading weights:  69%|██████▉   | 276/399 [00:03<00:01, 107.58it/s]
+Loading weights:  72%|███████▏  | 287/399 [00:03<00:01, 106.80it/s]
+Loading weights:  75%|███████▍  | 298/399 [00:03<00:00, 106.68it/s]
+Loading weights:  77%|███████▋  | 309/399 [00:03<00:00, 106.74it/s]
+Loading weights:  80%|████████  | 320/399 [00:03<00:00, 107.41it/s]
+Loading weights:  83%|████████▎ | 331/399 [00:03<00:00, 108.13it/s]
+Loading weights:  86%|████████▌ | 342/399 [00:03<00:00, 108.36it/s]
+Loading weights:  88%|████████▊ | 353/399 [00:03<00:00, 107.92it/s]
+Loading weights:  91%|█████████ | 364/399 [00:03<00:00, 107.96it/s]
+Loading weights:  94%|█████████▍| 375/399 [00:04<00:00, 108.28it/s]
+Loading weights:  97%|█████████▋| 386/399 [00:04<00:00, 107.84it/s]
+Loading weights:  99%|█████████▉| 397/399 [00:04<00:00, 107.92it/s]
+Loading weights: 100%|██████████| 399/399 [00:04<00:00, 93.52it/s] 
+  tagged 16/357
+  tagged 32/357
+  tagged 48/357
+  tagged 64/357
+  tagged 80/357
+  tagged 96/357
+  tagged 112/357
+  tagged 128/357
+  tagged 144/357
+  tagged 160/357
+  tagged 176/357
+  tagged 192/357
+  tagged 208/357
+  tagged 224/357
+  tagged 240/357
+  tagged 256/357
+  tagged 272/357
+  tagged 288/357
+  tagged 304/357
+  tagged 320/357
+  tagged 336/357
+  tagged 352/357
+  tagged 357/357
+
+Wrote 300 posts to /content/runs/verification/tagged_posts.jsonl and 357 review rows.
+      gender: 8 pass the automatic checks, 199 need a look
+  disability: 2 pass the automatic checks, 148 need a look
+  issues: {'synonyms_dropped': 172, 'few_synonyms': 128, 'llm_unusable': 114, 'swap_not_in_post': 68, 'llm_parse_error': 52, 'incomplete_swap': 39, 'no_swaps': 11, 'mentions_male_too': 8, 'mentions_female_too': 7, 'no_disability_terms': 1}
+  86 posts with at least one auto-passing axis in tagged_posts_autopass.jsonl (unverified)

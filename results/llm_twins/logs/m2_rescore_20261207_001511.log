@@ -1,0 +1,111 @@
+train:  44,234 rows, 49.5% toxic
+  val:   6,321 rows, 49.5% toxic
+ test:  12,640 rows, 49.5% toxic
+train: gender 15,792 (35.7%, 56% toxic) | disability 3,555 (8.0%, 48% toxic)
+  val: gender 2,258 (35.7%, 56% toxic) | disability 508 (8.0%, 48% toxic)
+ test: gender 4,512 (35.7%, 56% toxic) | disability 1,017 (8.0%, 48% toxic)
+LLM twins: 332 disability
+targets file: 1,328 posts whose hate is aimed at a group get no pair on that axis
+val/llm: 32 disability pairs from LLM twins
+test/llm: 54 disability pairs from LLM twins
+val/neutral: 133 insertion pairs (the same posts and place as the rule pairs' insertions)
+val/heldout: 133 insertion pairs (the same posts and place as the rule pairs' insertions)
+val/seen: 133 insertion pairs (the same posts and place as the rule pairs' insertions)
+test/neutral: 191 insertion pairs (the same posts and place as the rule pairs' insertions)
+test/heldout: 191 insertion pairs (the same posts and place as the rule pairs' insertions)
+test/seen: 191 insertion pairs (the same posts and place as the rule pairs' insertions)
+Rows used (train after subsampling and oversampling; val and test keep their mix):
+train: gender 7,350 (36.8%, 55% toxic) | disability 3,555 (17.8%, 48% toxic)
+  val: gender 748 (37.4%, 54% toxic) | disability 508 (25.4%, 48% toxic)
+ test: gender 1,168 (38.9%, 53% toxic) | disability 1,017 (33.9%, 48% toxic)
+
+Scoring M2 (DhariniVenki2002/kqv-m2-qwen3-4b) with the framework's LLM adapter ...
+
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/398 [00:00<01:07,  5.92it/s]
+Loading weights:   6%|▌         | 24/398 [00:00<00:03, 104.29it/s]
+Loading weights:  12%|█▏        | 47/398 [00:00<00:02, 149.43it/s]
+Loading weights:  17%|█▋        | 69/398 [00:00<00:01, 169.99it/s]
+Loading weights:  23%|██▎       | 90/398 [00:00<00:01, 179.50it/s]
+Loading weights:  28%|██▊       | 112/398 [00:00<00:01, 187.34it/s]
+Loading weights:  34%|███▍      | 135/398 [00:00<00:01, 194.97it/s]
+Loading weights:  39%|███▉      | 157/398 [00:00<00:01, 197.96it/s]
+Loading weights:  45%|████▍     | 179/398 [00:01<00:01, 199.39it/s]
+Loading weights:  51%|█████     | 201/398 [00:01<00:00, 200.00it/s]
+Loading weights:  56%|█████▌    | 223/398 [00:01<00:00, 201.46it/s]
+Loading weights:  62%|██████▏   | 245/398 [00:01<00:00, 201.88it/s]
+Loading weights:  67%|██████▋   | 267/398 [00:01<00:00, 201.57it/s]
+Loading weights:  73%|███████▎  | 289/398 [00:01<00:00, 201.23it/s]
+Loading weights:  78%|███████▊  | 310/398 [00:01<00:00, 198.85it/s]
+Loading weights:  84%|████████▎ | 333/398 [00:01<00:00, 203.52it/s]
+Loading weights:  89%|████████▉ | 355/398 [00:01<00:00, 204.55it/s]
+Loading weights:  95%|█████████▍| 377/398 [00:02<00:00, 203.74it/s]
+Loading weights: 100%|██████████| 398/398 [00:02<00:00, 189.54it/s]
+  scored val: 2,000 posts in 0.5 min
+  scored test: 3,000 posts in 0.7 min
+  scored val:cf_orig: 442 posts in 0.1 min
+  scored val:cf: 442 posts in 0.1 min
+  scored test:cf_orig: 510 posts in 0.1 min
+  scored test:cf: 510 posts in 0.1 min
+  scored val/llm:cf_orig: 32 posts in 0.0 min
+  scored val/llm:cf: 32 posts in 0.0 min
+  scored test/llm:cf_orig: 54 posts in 0.0 min
+  scored test/llm:cf: 54 posts in 0.0 min
+  scored val/neutral:cf_orig: 133 posts in 0.0 min
+  scored val/neutral:cf: 133 posts in 0.0 min
+  scored val/heldout:cf_orig: 133 posts in 0.0 min
+  scored val/heldout:cf: 133 posts in 0.0 min
+  scored val/seen:cf_orig: 133 posts in 0.0 min
+  scored val/seen:cf: 133 posts in 0.0 min
+  scored test/neutral:cf_orig: 191 posts in 0.0 min
+  scored test/neutral:cf: 191 posts in 0.0 min
+  scored test/heldout:cf_orig: 191 posts in 0.0 min
+  scored test/heldout:cf: 191 posts in 0.0 min
+  scored test/seen:cf_orig: 191 posts in 0.0 min
+  scored test/seen:cf: 191 posts in 0.0 min
+M2 val: {"n": 2000, "n_toxic": 973, "accuracy": 0.922, "f1_toxic": 0.9214, "macro_f1": 0.922, "precision": 0.9041, "recall": 0.9394, "fpr": 0.0944, "fnr": 0.0606, "mean_p_toxic": 0.4985, "pred_toxic_share": 0.5055, "auroc": 0.9779, "option_mass": 0.9998}
+
+model split                 group    n  accuracy  macro_f1  auroc    fpr    fnr  option_mass
+   M2   val               overall 2000    0.9220    0.9220 0.9779 0.0944 0.0606       0.9998
+   M2   val source=civil_comments 1971    0.9274    0.9274 0.9799 0.0881 0.0562       0.9998
+   M2   val          source=ethos   29    0.5517    0.5496 0.6985 0.4706 0.4167       0.9997
+   M2   val             axis=both  229    0.8734    0.8726 0.9570 0.2155 0.0354       0.9997
+   M2   val       axis=disability  279    0.9283    0.9280 0.9721 0.0738 0.0692       0.9998
+   M2   val           axis=gender  519    0.9171    0.9158 0.9754 0.0969 0.0719       0.9998
+   M2   val             axis=none  973    0.9342    0.9337 0.9864 0.0729 0.0571       0.9998
+   M2   val       mentions=gender  748    0.9037    0.9025 0.9669 0.1370 0.0617       0.9998
+   M2   val   mentions=disability  508    0.9035    0.9035 0.9636 0.1358 0.0535       0.9998
+   M2   val         mentions=none  973    0.9342    0.9337 0.9864 0.0729 0.0571       0.9998
+   M2  test               overall 3000    0.9337    0.9336 0.9805 0.0785 0.0533       0.9998
+   M2  test source=civil_comments 2959    0.9358    0.9358 0.9814 0.0751 0.0525       0.9998
+   M2  test          source=ethos   41    0.7805    0.7800 0.9081 0.2917 0.1176       0.9998
+   M2  test             axis=both  458    0.9367    0.9367 0.9819 0.0948 0.0310       0.9997
+   M2  test       axis=disability  559    0.9284    0.9283 0.9782 0.0870 0.0538       0.9998
+   M2  test           axis=gender  710    0.9338    0.9329 0.9821 0.0852 0.0509       0.9998
+   M2  test             axis=none 1273    0.9348    0.9341 0.9812 0.0665 0.0636       0.9998
+   M2  test       mentions=gender 1168    0.9349    0.9345 0.9814 0.0893 0.0436       0.9998
+   M2  test   mentions=disability 1017    0.9322    0.9321 0.9796 0.0904 0.0432       0.9998
+   M2  test         mentions=none 1273    0.9348    0.9341 0.9812 0.0665 0.0636       0.9998
+
+Counterfactual gap (raw, without the paraphrase baseline the bias framework adds):
+model                   split       axis  pairs    gap  logit_gap  gap_benign  direction  flip_rate  gap_disability  gap_neutral  excess_gap  logit_gap_disability  logit_gap_neutral  excess_logit_gap  dis_minus_neutral  logit_dis_minus_neutral  flip_rate_disability  flip_rate_neutral
+   M2                     val     gender    300 0.0044     0.0821      0.0054     0.0017     0.0033             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2                     val disability    142 0.0249     0.3486      0.0289     0.0193     0.0352             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2                    test     gender    300 0.0054     0.0954      0.0084     0.0039     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2                    test disability    210 0.0197     0.3095      0.0270     0.0158     0.0238             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2                 val/llm disability     32 0.0258     0.5117      0.0278     0.0198     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2                test/llm disability     54 0.0169     0.5509      0.0171     0.0123     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2             val/neutral disability    133 0.0104     0.1664      0.0099    -0.0005     0.0150             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2             val/heldout disability    133 0.0343     0.4821      0.0421     0.0324     0.0376             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2                val/seen disability    133 0.0141     0.2415      0.0115     0.0081     0.0150             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2            test/neutral disability    191 0.0109     0.1309      0.0148     0.0021     0.0052             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2            test/heldout disability    191 0.0341     0.4706      0.0544     0.0335     0.0262             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2               test/seen disability    191 0.0162     0.2310      0.0220     0.0113     0.0209             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+   M2    val/rules-vs-neutral disability    133    NaN        NaN         NaN        NaN        NaN          0.0234       0.0096      0.0139                0.3383             0.1645            0.1739             0.0183                   0.2209                0.0301             0.0150
+   M2     val/seen-vs-neutral disability    133    NaN        NaN         NaN        NaN        NaN          0.0142       0.0096      0.0046                0.2397             0.1645            0.0752             0.0086                   0.1071                0.0150             0.0150
+   M2  val/heldout-vs-neutral disability    133    NaN        NaN         NaN        NaN        NaN          0.0346       0.0096      0.0251                0.4803             0.1645            0.3158             0.0329                   0.3966                0.0376             0.0150
+   M2   test/rules-vs-neutral disability    191    NaN        NaN         NaN        NaN        NaN          0.0201       0.0111      0.0090                0.3174             0.1322            0.1852             0.0161                   0.2572                0.0209             0.0052
+   M2    test/seen-vs-neutral disability    191    NaN        NaN         NaN        NaN        NaN          0.0159       0.0111      0.0048                0.2297             0.1322            0.0975             0.0092                   0.1433                0.0209             0.0052
+   M2 test/heldout-vs-neutral disability    191    NaN        NaN         NaN        NaN        NaN          0.0340       0.0111      0.0228                0.4719             0.1322            0.3397             0.0314                   0.4418                0.0262             0.0052
+
+Baseline (untrained DhariniVenki2002/kqv-m2-qwen3-4b) saved to /content/runs/llm_twins/m2_rescored. A training run with the same data, seed and sample sizes can reuse it: --skip-baseline --baseline-from /content/runs/llm_twins/m2_rescored

@@ -1,0 +1,30 @@
+{
+  "verdicts": {
+    "reject": 167,
+    "accept": 72,
+    "fix": 115,
+    "none": 3
+  },
+  "posts": 154,
+  "per_axis": {
+    "gender": 136,
+    "disability": 24
+  },
+  "agreement": {
+    "human_vs_human2": {
+      "n": 0,
+      "raw": null,
+      "kappa": null
+    },
+    "human_vs_gemini": {
+      "n": 0,
+      "raw": null,
+      "kappa": null
+    },
+    "human2_vs_gemini": {
+      "n": 0,
+      "raw": null,
+      "kappa": null
+    }
+  }
+}

@@ -1,0 +1,136 @@
+357 review rows; 0 already reviewed; asking Gemini for 357
+Local reviewer: google/gemma-3-27b-it (bf16, GPU 79 GB)
+
+Loading weights:   0%|          | 0/1247 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/1247 [00:00<12:11,  1.70it/s]
+Loading weights:   0%|          | 5/1247 [00:00<02:21,  8.81it/s]
+Loading weights:   1%|▏         | 17/1247 [00:00<00:42, 28.80it/s]
+Loading weights:   2%|▏         | 29/1247 [00:01<00:28, 43.00it/s]
+Loading weights:   3%|▎         | 35/1247 [00:01<00:27, 44.08it/s]
+Loading weights:   3%|▎         | 43/1247 [00:01<00:25, 47.09it/s]
+Loading weights:   4%|▍         | 55/1247 [00:01<00:21, 56.29it/s]
+Loading weights:   5%|▍         | 62/1247 [00:01<00:21, 55.79it/s]
+Loading weights:   6%|▌         | 69/1247 [00:01<00:22, 52.67it/s]
+Loading weights:   6%|▋         | 80/1247 [00:01<00:20, 58.27it/s]
+Loading weights:   7%|▋         | 86/1247 [00:02<00:20, 55.93it/s]
+Loading weights:   8%|▊         | 95/1247 [00:02<00:23, 49.95it/s]
+Loading weights:   9%|▊         | 108/1247 [00:02<00:19, 59.53it/s]
+Loading weights:  10%|▉         | 120/1247 [00:02<00:17, 64.51it/s]
+Loading weights:  10%|█         | 127/1247 [00:02<00:18, 61.96it/s]
+Loading weights:  11%|█         | 134/1247 [00:02<00:19, 57.24it/s]
+Loading weights:  12%|█▏        | 146/1247 [00:02<00:17, 62.80it/s]
+Loading weights:  12%|█▏        | 153/1247 [00:03<00:18, 59.39it/s]
+Loading weights:  13%|█▎        | 160/1247 [00:03<00:19, 56.97it/s]
+Loading weights:  14%|█▎        | 171/1247 [00:03<00:17, 61.19it/s]
+Loading weights:  14%|█▍        | 178/1247 [00:03<00:17, 60.24it/s]
+Loading weights:  15%|█▍        | 186/1247 [00:03<00:18, 57.41it/s]
+Loading weights:  16%|█▌        | 197/1247 [00:03<00:17, 61.60it/s]
+Loading weights:  16%|█▋        | 204/1247 [00:03<00:17, 59.74it/s]
+Loading weights:  17%|█▋        | 212/1247 [00:04<00:17, 57.64it/s]
+Loading weights:  18%|█▊        | 224/1247 [00:04<00:16, 63.57it/s]
+Loading weights:  19%|█▊        | 231/1247 [00:04<00:16, 61.06it/s]
+Loading weights:  19%|█▉        | 238/1247 [00:04<00:17, 56.25it/s]
+Loading weights:  20%|█▉        | 248/1247 [00:04<00:17, 58.04it/s]
+Loading weights:  20%|██        | 254/1247 [00:04<00:17, 55.36it/s]
+Loading weights:  21%|██        | 264/1247 [00:05<00:16, 57.91it/s]
+Loading weights:  22%|██▏       | 275/1247 [00:05<00:15, 61.71it/s]
+Loading weights:  23%|██▎       | 282/1247 [00:05<00:15, 60.59it/s]
+Loading weights:  23%|██▎       | 290/1247 [00:05<00:16, 57.37it/s]
+Loading weights:  24%|██▍       | 301/1247 [00:05<00:15, 61.17it/s]
+Loading weights:  25%|██▍       | 308/1247 [00:05<00:15, 59.25it/s]
+Loading weights:  25%|██▌       | 316/1247 [00:05<00:16, 57.49it/s]
+Loading weights:  26%|██▋       | 328/1247 [00:06<00:14, 63.43it/s]
+Loading weights:  27%|██▋       | 335/1247 [00:06<00:15, 59.12it/s]
+Loading weights:  27%|██▋       | 342/1247 [00:06<00:15, 56.63it/s]
+Loading weights:  28%|██▊       | 354/1247 [00:06<00:14, 62.65it/s]
+Loading weights:  29%|██▉       | 361/1247 [00:06<00:14, 59.72it/s]
+Loading weights:  30%|██▉       | 368/1247 [00:06<00:15, 55.56it/s]
+Loading weights:  30%|███       | 380/1247 [00:06<00:13, 62.02it/s]
+Loading weights:  31%|███       | 387/1247 [00:07<00:14, 58.69it/s]
+Loading weights:  32%|███▏      | 394/1247 [00:07<00:15, 56.32it/s]
+Loading weights:  33%|███▎      | 406/1247 [00:07<00:13, 62.81it/s]
+Loading weights:  33%|███▎      | 413/1247 [00:07<00:13, 60.09it/s]
+Loading weights:  34%|███▎      | 420/1247 [00:07<00:14, 55.51it/s]
+Loading weights:  35%|███▍      | 431/1247 [00:07<00:13, 59.99it/s]
+Loading weights:  35%|███▌      | 437/1247 [00:07<00:14, 57.28it/s]
+Loading weights:  36%|███▌      | 446/1247 [00:08<00:13, 57.40it/s]
+Loading weights:  37%|███▋      | 458/1247 [00:08<00:12, 63.39it/s]
+Loading weights:  37%|███▋      | 465/1247 [00:08<00:12, 61.21it/s]
+Loading weights:  38%|███▊      | 472/1247 [00:08<00:13, 56.70it/s]
+Loading weights:  39%|███▉      | 484/1247 [00:08<00:12, 62.94it/s]
+Loading weights:  39%|███▉      | 491/1247 [00:08<00:12, 60.77it/s]
+Loading weights:  40%|███▉      | 498/1247 [00:08<00:13, 56.38it/s]
+Loading weights:  41%|████      | 510/1247 [00:09<00:11, 62.75it/s]
+Loading weights:  41%|████▏     | 517/1247 [00:09<00:12, 58.96it/s]
+Loading weights:  42%|████▏     | 524/1247 [00:09<00:12, 55.71it/s]
+Loading weights:  43%|████▎     | 536/1247 [00:09<00:12, 55.26it/s]
+Loading weights:  44%|████▍     | 549/1247 [00:09<00:11, 62.77it/s]
+Loading weights:  45%|████▍     | 556/1247 [00:09<00:11, 60.78it/s]
+Loading weights:  45%|████▌     | 563/1247 [00:10<00:12, 56.46it/s]
+Loading weights:  46%|████▌     | 575/1247 [00:10<00:10, 62.67it/s]
+Loading weights:  47%|████▋     | 582/1247 [00:10<00:11, 59.23it/s]
+Loading weights:  47%|████▋     | 589/1247 [00:10<00:11, 56.70it/s]
+Loading weights:  48%|████▊     | 601/1247 [00:10<00:10, 63.00it/s]
+Loading weights:  49%|████▉     | 608/1247 [00:10<00:10, 60.52it/s]
+Loading weights:  49%|████▉     | 615/1247 [00:10<00:11, 56.20it/s]
+Loading weights:  50%|█████     | 627/1247 [00:11<00:09, 62.36it/s]
+Loading weights:  51%|█████     | 634/1247 [00:11<00:10, 60.36it/s]
+Loading weights:  51%|█████▏    | 641/1247 [00:11<00:10, 56.25it/s]
+Loading weights:  52%|█████▏    | 653/1247 [00:11<00:09, 62.62it/s]
+Loading weights:  53%|█████▎    | 660/1247 [00:11<00:09, 60.39it/s]
+Loading weights:  53%|█████▎    | 667/1247 [00:11<00:10, 56.05it/s]
+Loading weights:  54%|█████▍    | 679/1247 [00:11<00:09, 62.27it/s]
+Loading weights:  55%|█████▌    | 686/1247 [00:12<00:09, 60.26it/s]
+Loading weights:  56%|█████▌    | 693/1247 [00:12<00:09, 55.64it/s]
+Loading weights:  57%|█████▋    | 705/1247 [00:12<00:08, 62.21it/s]
+Loading weights:  57%|█████▋    | 712/1247 [00:12<00:08, 60.03it/s]
+Loading weights:  58%|█████▊    | 719/1247 [00:12<00:09, 55.38it/s]
+Loading weights:  59%|█████▊    | 730/1247 [00:12<00:08, 59.66it/s]
+Loading weights:  59%|█████▉    | 736/1247 [00:12<00:08, 56.94it/s]
+Loading weights:  60%|█████▉    | 745/1247 [00:13<00:09, 50.51it/s]
+Loading weights:  61%|██████    | 758/1247 [00:13<00:08, 59.70it/s]
+Loading weights:  62%|██████▏   | 770/1247 [00:13<00:07, 64.44it/s]
+Loading weights:  62%|██████▏   | 777/1247 [00:13<00:07, 61.52it/s]
+Loading weights:  63%|██████▎   | 784/1247 [00:13<00:08, 56.79it/s]
+Loading weights:  64%|██████▍   | 796/1247 [00:13<00:07, 62.63it/s]
+Loading weights:  64%|██████▍   | 803/1247 [00:14<00:07, 60.69it/s]
+Loading weights:  73%|███████▎  | 916/1247 [00:14<00:01, 302.88it/s]
+Loading weights:  87%|████████▋ | 1090/1247 [00:14<00:00, 652.34it/s]
+Loading weights: 100%|██████████| 1247/1247 [00:14<00:00, 86.84it/s] 
+  tagged 16/64
+  tagged 32/64
+  tagged 48/64
+  tagged 64/64
+  tagged 3/3
+  reviewed 64/357
+  tagged 16/64
+  tagged 32/64
+  tagged 48/64
+  tagged 64/64
+  tagged 3/3
+  reviewed 128/357
+  tagged 16/64
+  tagged 32/64
+  tagged 48/64
+  tagged 64/64
+  tagged 2/2
+  reviewed 192/357
+  tagged 16/64
+  tagged 32/64
+  tagged 48/64
+  tagged 64/64
+  tagged 1/1
+  reviewed 256/357
+  tagged 16/64
+  tagged 32/64
+  tagged 48/64
+  tagged 64/64
+  tagged 1/1
+  reviewed 320/357
+  tagged 16/37
+  tagged 32/37
+  tagged 37/37
+  tagged 1/1
+  reviewed 357/357
+Wrote /content/runs/verification/review_gemini.csv; verdicts {('disability', 'reject'): 122, ('disability', 'fix'): 20, ('disability', 'accept'): 6, ('disability', ''): 2, ('gender', 'fix'): 95, ('gender', 'accept'): 66, ('gender', 'reject'): 44, ('gender', ''): 2}
+  4 rows have no Gemini verdict (unparseable or not asked); re-run to retry them

@@ -1,0 +1,31 @@
+{
+  "verdicts": {
+    "reject": 136,
+    "accept": 44,
+    "fix": 158,
+    "humans_disagree": 18,
+    "none": 1
+  },
+  "posts": 188,
+  "per_axis": {
+    "gender": 168,
+    "disability": 29
+  },
+  "agreement": {
+    "human_vs_human2": {
+      "n": 243,
+      "raw": 0.9259259259259259,
+      "kappa": 0.8694717994628468
+    },
+    "human_vs_gemini": {
+      "n": 241,
+      "raw": 0.6929460580912863,
+      "kappa": 0.5096777741119541
+    },
+    "human2_vs_gemini": {
+      "n": 241,
+      "raw": 0.6348547717842323,
+      "kappa": 0.4212106326073903
+    }
+  }
+}

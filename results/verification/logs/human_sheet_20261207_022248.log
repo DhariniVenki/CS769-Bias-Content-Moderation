@@ -1,0 +1,1 @@
+Wrote 243 rows (200 posts; {'gender': np.int64(143), 'disability': np.int64(100)}) for annotators ['human', 'both'] to /content/runs/verification/human_sheet.csv

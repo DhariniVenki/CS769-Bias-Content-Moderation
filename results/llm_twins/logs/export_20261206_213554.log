@@ -1,0 +1,11 @@
+GPU memory for Qwen/Qwen3-4B (4.02B parameters): full fine-tuning ~49 GB, LoRA ~11 GB; this GPU has 79 GB
+method: full
+train:  44,234 rows, 49.5% toxic
+  val:   6,321 rows, 49.5% toxic
+ test:  12,640 rows, 49.5% toxic
+train: gender 15,792 (35.7%, 56% toxic) | disability 3,555 (8.0%, 48% toxic)
+  val: gender 2,258 (35.7%, 56% toxic) | disability 508 (8.0%, 48% toxic)
+ test: gender 4,512 (35.7%, 56% toxic) | disability 1,017 (8.0%, 48% toxic)
+wrote /content/runs/llm_twins/samples/train_sample.csv (20,000 rows)
+wrote /content/runs/llm_twins/samples/val_sample.csv (2,000 rows)
+wrote /content/runs/llm_twins/samples/test_sample.csv (3,000 rows)

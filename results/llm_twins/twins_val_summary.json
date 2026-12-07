@@ -1,0 +1,30 @@
+{
+  "input": "/content/runs/llm_twins/samples/val_sample.csv",
+  "tagger": "Qwen/Qwen3-8B",
+  "axes": {
+    "disability": {
+      "posts": 508,
+      "parsed": 502,
+      "usable": 49,
+      "twin_ok": 35,
+      "twin_ok_share": 0.0689,
+      "no_twin": {
+        "insult": 215,
+        "group_specific": 121,
+        "figurative": 105,
+        "no_person": 12
+      },
+      "issues": {
+        "llm_parse_error": 6,
+        "disability_terms_left": 6,
+        "replacement_adds_words": 5,
+        "no_swaps": 5,
+        "swap_not_in_post": 1
+      },
+      "groups": {
+        "disabled": 35
+      },
+      "median_word_edits": 1
+    }
+  }
+}

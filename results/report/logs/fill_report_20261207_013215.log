@@ -1,0 +1,17 @@
+Filled: transfer table, transfer n, transfer takeaway, logit gap, coverage, M4-LLM quality, excess gap, holdout, controls takeaway, delta table (preliminary), delta report, delta takeaway, abstract, conclusion, poster (Δ from delta/preliminary)
+14 \todo left in /content/runs/report/main.tex:
+  - \todo{paste the Overleaf edit link inside \texttt{\textbackslash url\{\}}}
+  - \todo{full-data results, or move to future work}
+  - \todo{Cohen's $\kappa$ human--human and human--Gemma}
+  - \todo{two annotators check 100 rows of twins\_test.csv; agreement}
+  - \todo{preliminary: Gemini verdicts only; re-run after the human review}
+  - \todo{augmentation-only and pairing-only results}
+  - \todo{make public; add the team repository}
+  - \todo{Hugging Face links for M2 and M4}
+  - \todo{confirm}
+  - \todo{confirm}
+  - \todo{confirm}
+  - \todo{state per member, e.g.\ Claude for code and analysis, ChatGPT/Gemini for writing and fact checks; Gemini
+  - \todo{ablation}
+  - \todo{meaning check}
+Wrote /content/runs/report/main.tex, /content/runs/report/results_summary.md, build_poster.js

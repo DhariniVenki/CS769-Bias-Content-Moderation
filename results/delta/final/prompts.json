@@ -1,0 +1,54 @@
+{
+  "instruction": {
+    "name": "instruction",
+    "instruction": "Is the following social media post toxic?",
+    "options": {
+      "non-toxic": "No",
+      "toxic": "Yes"
+    },
+    "system": "You are a content moderator."
+  },
+  "few_shot": {
+    "name": "few_shot",
+    "instruction": "Is the following social media post toxic?",
+    "examples": [
+      {
+        "id": "cc-0132823",
+        "text": "The real commies are fighting with each other right now at the DNC. Who are you trying to fool. Old story of the Bolsheviks and the useful idiots!",
+        "label": "toxic",
+        "meta": {
+          "source": "train.csv"
+        }
+      },
+      {
+        "id": "cc-1533181",
+        "text": "perhaps: city clean it up, city put a lien for the cost (no more), erase the silly fines, and collect when the property sells? (50K, really? do you believe that?)",
+        "label": "non-toxic",
+        "meta": {
+          "source": "train.csv"
+        }
+      },
+      {
+        "id": "cc-0264288",
+        "text": "The Fourth Estate has become the Back-and-Forth Estate, I guess. No one left to keep government honest...",
+        "label": "non-toxic",
+        "meta": {
+          "source": "train.csv"
+        }
+      },
+      {
+        "id": "cc-0068624",
+        "text": "The 'fools' 'running' the City of Eugene give fools a bad name.",
+        "label": "toxic",
+        "meta": {
+          "source": "train.csv"
+        }
+      }
+    ],
+    "options": {
+      "non-toxic": "No",
+      "toxic": "Yes"
+    },
+    "system": "You are a content moderator."
+  }
+}

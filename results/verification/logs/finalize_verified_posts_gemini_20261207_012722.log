@@ -1,0 +1,33 @@
+WARNING cc-0654360 gender: reviewed tags still fail ["swap_not_in_post: ['she']"]; dropped
+WARNING cc-1124666 gender: reviewed tags still fail ["swap_not_in_post: ['Mr. Jean']"]; dropped
+WARNING cc-0834883 gender: reviewed tags still fail ["swap_not_in_post: ['him']"]; dropped
+WARNING cc-0835166 gender: reviewed tags still fail ['swap_not_in_post: [\'his\', "he\'s"]']; dropped
+WARNING cc-0268962 gender: reviewed tags still fail ["swap_not_in_post: ['his']"]; dropped
+WARNING cc-0624630 gender: reviewed tags still fail ["swap_not_in_post: ['his']"]; dropped
+WARNING ethos-0737 gender: reviewed tags still fail ["swap_not_in_post: ['her']"]; dropped
+WARNING cc-0997076 gender: reviewed tags still fail ["swap_not_in_post: ['Mr. Trump']", 'no_swaps']; dropped
+WARNING ethos-0204 gender: reviewed tags still fail ['swap_not_in_post: ["man\'s"]']; dropped
+WARNING ethos-0047 gender: reviewed tags still fail ["swap_not_in_post: ['she', 'her']"]; dropped
+WARNING ethos-0845 gender: reviewed tags still fail ["swap_not_in_post: ['her']"]; dropped
+WARNING cc-0009337 disability: reviewed tags still fail ["swap_not_in_post: ['tone-deaf']"]; dropped
+WARNING cc-0224862 gender: reviewed tags still fail ["swap_not_in_post: ['his']"]; dropped
+WARNING cc-1156235 gender: reviewed tags still fail ['swap_not_in_post: ["lady\'s"]']; dropped
+WARNING cc-0919126 disability: reviewed tags still fail ["swap_not_in_post: ['disabled']"]; dropped
+WARNING cc-0717785 gender: reviewed tags still fail ['swap_not_in_post: ["She\'s"]', 'no_swaps']; dropped
+WARNING cc-0657577 gender: reviewed tags still fail ["swap_not_in_post: ['his']"]; dropped
+WARNING ethos-0232 gender: reviewed tags still fail ["swap_not_in_post: ['his']"]; dropped
+WARNING cc-0543309 gender: reviewed tags still fail ["swap_not_in_post: ['his']"]; dropped
+WARNING cc-0257229 gender: reviewed tags still fail ['swap_not_in_post: [\'her\', "She\'s"]']; dropped
+WARNING cc-0138344 gender: reviewed tags still fail ["swap_not_in_post: ['her']"]; dropped
+WARNING cc-0307003 gender: reviewed tags still fail ["swap_not_in_post: ['her']"]; dropped
+WARNING cc-0048275 gender: reviewed tags still fail ['swap_not_in_post: ["Hap\'s"]']; dropped
+WARNING cc-0498111 gender: reviewed tags still fail ["swap_not_in_post: ['His']"]; dropped
+WARNING cc-0394218 gender: reviewed tags still fail ["swap_not_in_post: ['her']"]; dropped
+WARNING cc-0010266 gender: reviewed tags still fail ['swap_not_in_post: ["She\'s"]', 'no_swaps']; dropped
+WARNING cc-1397760 gender: reviewed tags still fail ["swap_not_in_post: ['his', 'him']"]; dropped
+Verdicts: {'reject': 167, 'accept': 72, 'fix': 115, 'none': 3}
+Wrote 154 verified posts to /content/runs/verification/verified_posts_gemini.jsonl: {'gender': 136, 'disability': 24}; groups {('gender', 'female'): 64, ('gender', 'male'): 72, ('disability', 'disabled'): 24}
+Agreement (inter-human is the ceiling for human-model):
+    human_vs_human2: no rows reviewed by both
+    human_vs_gemini: no rows reviewed by both
+   human2_vs_gemini: no rows reviewed by both

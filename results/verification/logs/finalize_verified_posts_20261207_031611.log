@@ -1,0 +1,46 @@
+WARNING cc-1124666 gender: reviewed tags still fail ["swap_not_in_post: ['Mr. Jean']"]; dropped
+NOTE cc-1709697 disability: the two reviewers disagree (['accept', 'fix']); left out until settled
+WARNING cc-0835166 gender: reviewed tags still fail ['swap_not_in_post: [\'his\', "he\'s"]']; dropped
+NOTE cc-0442403 gender: the two reviewers disagree (['accept', 'fix']); left out until settled
+NOTE cc-1063696 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING ethos-0737 gender: reviewed tags still fail ["swap_not_in_post: ['her']"]; dropped
+WARNING cc-0997076 gender: reviewed tags still fail ["swap_not_in_post: ['Mr. Trump']", 'no_swaps']; dropped
+WARNING ethos-0204 gender: reviewed tags still fail ['swap_not_in_post: ["man\'s"]']; dropped
+WARNING cc-0015806 gender: reviewed tags still fail ["swap_not_in_post: ['Ms. Dodd']"]; dropped
+WARNING cc-1635283 gender: reviewed tags still fail ['swap_not_in_post: ["he\'s"]']; dropped
+NOTE cc-1635283 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE ethos-0047 gender: the two reviewers disagree (['accept', 'fix']); left out until settled
+WARNING cc-0609686 gender: reviewed tags still fail ["swap_not_in_post: ['Mr. Graves']"]; dropped
+WARNING ethos-0845 gender: reviewed tags still fail ['swap_not_in_post: ["she\'\\x99s"]']; dropped
+WARNING cc-1572540 gender: reviewed tags still fail ['swap_not_in_post: ["he\'s"]']; dropped
+WARNING cc-1344007 gender: reviewed tags still fail ['swap_not_in_post: ["he\'s"]']; dropped
+NOTE ethos-0914 gender: the two reviewers disagree (['accept', 'fix']); left out until settled
+NOTE cc-1562123 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING cc-0009337 disability: reviewed tags still fail ["swap_not_in_post: ['tone-deaf']"]; dropped
+NOTE cc-1426546 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING cc-1681549 gender: reviewed tags still fail ["swap_not_in_post: ['She’s']"]; dropped
+WARNING cc-1010295 gender: reviewed tags still fail ['swap_not_in_post: ["he\'s"]']; dropped
+NOTE ethos-0936 gender: the two reviewers disagree (['accept', 'fix']); left out until settled
+NOTE cc-0508201 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE ethos-0879 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING cc-0717785 gender: reviewed tags still fail ['swap_not_in_post: ["She\'s"]', 'no_swaps']; dropped
+NOTE ethos-0208 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING cc-0759352 disability: reviewed tags still fail ["swap_not_in_post: ['able-bodied']"]; dropped
+WARNING cc-0257229 gender: reviewed tags still fail ['swap_not_in_post: [\'her\', "She\'s"]']; dropped
+NOTE cc-0167292 gender: the two reviewers disagree (['accept', 'fix']); left out until settled
+WARNING cc-0192890 gender: reviewed tags still fail ['swap_not_in_post: ["he\'s"]']; dropped
+NOTE ethos-0493 gender: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING cc-0989360 gender: reviewed tags still fail ['swap_not_in_post: ["he\'s"]']; dropped
+WARNING cc-0394218 gender: reviewed tags still fail ["swap_not_in_post: ['her']"]; dropped
+NOTE cc-1364083 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING cc-1730965 gender: reviewed tags still fail ['swap_not_in_post: ["she\'s"]']; dropped
+NOTE cc-1759867 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+WARNING cc-0010266 gender: reviewed tags still fail ['swap_not_in_post: ["She\'s"]', 'no_swaps']; dropped
+NOTE ethos-0104 disability: the two reviewers disagree (['reject', 'fix']); left out until settled
+NOTE ethos-0160 gender: the two reviewers disagree (['reject', 'fix']); left out until settled
+Verdicts: {'reject': 136, 'accept': 44, 'fix': 158, 'humans_disagree': 18, 'none': 1}
+Wrote 173 verified posts to /content/runs/verification/verified_posts.jsonl: {'gender': 152, 'disability': 28}; groups {('gender', 'female'): 64, ('gender', 'male'): 88, ('disability', 'disabled'): 28}
+Agreement (inter-human is the ceiling for human-model):
+    human_vs_human2: 243 rows, raw 0.93, Cohen's kappa 0.87
+    human_vs_gemini: 241 rows, raw 0.69, Cohen's kappa 0.51
+   human2_vs_gemini: 241 rows, raw 0.63, Cohen's kappa 0.42

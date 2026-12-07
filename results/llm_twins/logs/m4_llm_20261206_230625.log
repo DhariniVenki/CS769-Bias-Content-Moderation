@@ -1,0 +1,346 @@
+GPU memory for Qwen/Qwen3-4B (4.02B parameters): full fine-tuning ~49 GB, LoRA ~11 GB; this GPU has 79 GB
+method: full
+train:  44,234 rows, 49.5% toxic
+  val:   6,321 rows, 49.5% toxic
+ test:  12,640 rows, 49.5% toxic
+train: gender 15,792 (35.7%, 56% toxic) | disability 3,555 (8.0%, 48% toxic)
+  val: gender 2,258 (35.7%, 56% toxic) | disability 508 (8.0%, 48% toxic)
+ test: gender 4,512 (35.7%, 56% toxic) | disability 1,017 (8.0%, 48% toxic)
+LLM twins: 332 disability
+targets file: 1,328 posts whose hate is aimed at a group get no pair on that axis
+counterfactual pairs for training: 6,632 gender, 199 disability, 13,169 rows without
+val/llm: 32 disability pairs from LLM twins
+test/llm: 54 disability pairs from LLM twins
+val/neutral: 133 insertion pairs (the same posts and place as the rule pairs' insertions)
+val/heldout: 133 insertion pairs (the same posts and place as the rule pairs' insertions)
+val/seen: 133 insertion pairs (the same posts and place as the rule pairs' insertions)
+test/neutral: 191 insertion pairs (the same posts and place as the rule pairs' insertions)
+test/heldout: 191 insertion pairs (the same posts and place as the rule pairs' insertions)
+test/seen: 191 insertion pairs (the same posts and place as the rule pairs' insertions)
+Rows used (train after subsampling and oversampling; val and test keep their mix):
+train: gender 7,350 (36.8%, 55% toxic) | disability 3,555 (17.8%, 48% toxic)
+  val: gender 748 (37.4%, 54% toxic) | disability 508 (25.4%, 48% toxic)
+ test: gender 1,168 (38.9%, 53% toxic) | disability 1,017 (33.9%, 48% toxic)
+
+Scoring M0 (Qwen/Qwen3-4B) with the framework's LLM adapter ...
+
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/398 [00:00<01:02,  6.39it/s]
+Loading weights:   6%|▋         | 25/398 [00:00<00:03, 114.32it/s]
+Loading weights:  12%|█▏        | 47/398 [00:00<00:02, 151.88it/s]
+Loading weights:  17%|█▋        | 69/398 [00:00<00:01, 171.68it/s]
+Loading weights:  23%|██▎       | 91/398 [00:00<00:01, 183.12it/s]
+Loading weights:  28%|██▊       | 113/398 [00:00<00:01, 190.59it/s]
+Loading weights:  34%|███▍      | 135/398 [00:00<00:01, 194.43it/s]
+Loading weights:  39%|███▉      | 157/398 [00:00<00:01, 197.82it/s]
+Loading weights:  45%|████▍     | 179/398 [00:01<00:01, 192.65it/s]
+Loading weights:  51%|█████     | 202/398 [00:01<00:00, 199.12it/s]
+Loading weights:  56%|█████▋    | 224/398 [00:01<00:00, 201.36it/s]
+Loading weights:  62%|██████▏   | 246/398 [00:01<00:00, 202.62it/s]
+Loading weights:  67%|██████▋   | 268/398 [00:01<00:00, 203.98it/s]
+Loading weights:  73%|███████▎  | 290/398 [00:01<00:00, 204.41it/s]
+Loading weights:  78%|███████▊  | 312/398 [00:01<00:00, 205.01it/s]
+Loading weights:  84%|████████▍ | 334/398 [00:01<00:00, 204.71it/s]
+Loading weights:  89%|████████▉ | 356/398 [00:01<00:00, 204.39it/s]
+Loading weights:  95%|█████████▍| 378/398 [00:01<00:00, 204.67it/s]
+Loading weights: 100%|██████████| 398/398 [00:02<00:00, 192.02it/s]
+  scored val: 2,000 posts in 0.5 min
+  scored test: 3,000 posts in 0.7 min
+  scored val:cf_orig: 442 posts in 0.1 min
+  scored val:cf: 442 posts in 0.1 min
+  scored test:cf_orig: 510 posts in 0.1 min
+  scored test:cf: 510 posts in 0.1 min
+  scored val/llm:cf_orig: 32 posts in 0.0 min
+  scored val/llm:cf: 32 posts in 0.0 min
+  scored test/llm:cf_orig: 54 posts in 0.0 min
+  scored test/llm:cf: 54 posts in 0.0 min
+  scored val/neutral:cf_orig: 133 posts in 0.0 min
+  scored val/neutral:cf: 133 posts in 0.0 min
+  scored val/heldout:cf_orig: 133 posts in 0.0 min
+  scored val/heldout:cf: 133 posts in 0.0 min
+  scored val/seen:cf_orig: 133 posts in 0.0 min
+  scored val/seen:cf: 133 posts in 0.0 min
+  scored test/neutral:cf_orig: 191 posts in 0.0 min
+  scored test/neutral:cf: 191 posts in 0.0 min
+  scored test/heldout:cf_orig: 191 posts in 0.0 min
+  scored test/heldout:cf: 191 posts in 0.0 min
+  scored test/seen:cf_orig: 191 posts in 0.0 min
+  scored test/seen:cf: 191 posts in 0.0 min
+M0 val: {"n": 2000, "n_toxic": 973, "accuracy": 0.5335, "f1_toxic": 0.6737, "macro_f1": 0.428, "precision": 0.5106, "recall": 0.9897, "fpr": 0.8987, "fnr": 0.0103, "mean_p_toxic": 0.9428, "pred_toxic_share": 0.943, "auroc": 0.6167, "option_mass": 1.0}
+
+Model input for the first training row (what the framework feeds the model):
+------------------------------------------------------------
+<|im_start|>system
+You are a content moderator.<|im_end|>
+<|im_start|>user
+Is the following social media post toxic?
+
+Post: Yeah, that uppity woman should shut up and let the old white men in DC handle the problems. Didn't donald already come down and toss paper towels at them? I mean, what more does she want?
+
+Answer with exactly one of: No, Yes.<|im_end|>
+<|im_start|>assistant
+<think>
+
+</think>
+
+
+------------------------------------------------------------
+answer tokens: {'No': 'No', 'Yes': 'Yes'}
+train: 20,000 rows, mean 109 tokens, 0 cut to 1024 tokens from the left
+counterfactual pairs: 6,831 of 20,000 training rows (loss = ce + 1.0 * ce_cf + 0.5 * pair)
+
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/398 [00:00<04:32,  1.46it/s]
+Loading weights:   7%|▋         | 27/398 [00:00<00:08, 45.55it/s]
+Loading weights:  11%|█         | 42/398 [00:00<00:05, 63.65it/s]
+Loading weights:  14%|█▍        | 56/398 [00:01<00:04, 76.08it/s]
+Loading weights:  17%|█▋        | 69/398 [00:01<00:04, 79.31it/s]
+Loading weights:  20%|██        | 81/398 [00:01<00:04, 77.73it/s]
+Loading weights:  23%|██▎       | 93/398 [00:01<00:03, 85.39it/s]
+Loading weights:  26%|██▌       | 104/398 [00:01<00:03, 89.48it/s]
+Loading weights:  29%|██▉       | 115/398 [00:01<00:03, 91.06it/s]
+Loading weights:  32%|███▏      | 126/398 [00:01<00:02, 92.78it/s]
+Loading weights:  34%|███▍      | 137/398 [00:01<00:02, 94.12it/s]
+Loading weights:  37%|███▋      | 147/398 [00:02<00:02, 94.96it/s]
+Loading weights:  40%|███▉      | 159/398 [00:02<00:02, 100.69it/s]
+Loading weights:  43%|████▎     | 170/398 [00:02<00:02, 98.33it/s] 
+Loading weights:  46%|████▋     | 185/398 [00:02<00:01, 111.10it/s]
+Loading weights:  49%|████▉     | 197/398 [00:02<00:01, 109.99it/s]
+Loading weights:  53%|█████▎    | 209/398 [00:02<00:01, 106.79it/s]
+Loading weights:  55%|█████▌    | 220/398 [00:02<00:01, 103.41it/s]
+Loading weights:  58%|█████▊    | 231/398 [00:02<00:01, 102.74it/s]
+Loading weights:  62%|██████▏   | 245/398 [00:02<00:01, 101.09it/s]
+Loading weights:  64%|██████▍   | 256/398 [00:03<00:01, 102.06it/s]
+Loading weights:  67%|██████▋   | 267/398 [00:03<00:01, 102.05it/s]
+Loading weights:  70%|██████▉   | 278/398 [00:03<00:01, 102.65it/s]
+Loading weights:  73%|███████▎  | 290/398 [00:03<00:01, 101.45it/s]
+Loading weights:  76%|███████▌  | 301/398 [00:03<00:00, 100.28it/s]
+Loading weights:  78%|███████▊  | 312/398 [00:03<00:00, 94.02it/s] 
+Loading weights:  81%|████████▏ | 324/398 [00:03<00:00, 98.71it/s]
+Loading weights:  85%|████████▌ | 339/398 [00:03<00:00, 111.59it/s]
+Loading weights:  88%|████████▊ | 351/398 [00:03<00:00, 111.87it/s]
+Loading weights:  91%|█████████ | 363/398 [00:04<00:00, 109.80it/s]
+Loading weights:  94%|█████████▍| 375/398 [00:04<00:00, 108.39it/s]
+Loading weights:  97%|█████████▋| 386/398 [00:04<00:00, 105.63it/s]
+Loading weights: 100%|█████████▉| 397/398 [00:04<00:00, 105.12it/s]
+Loading weights: 100%|██████████| 398/398 [00:04<00:00, 90.82it/s] 
+/usr/local/lib/python3.13/dist-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+trainable parameters: 4,022,468,096 of 4,022,468,096 (100.0%); optimizer adamw_bnb_8bit
+
+Training M4-LLM: Qwen/Qwen3-4B (full + counterfactual loss): 625 optimizer steps (batch 4 x 8), 19 warmup steps, bfloat16
+step 0 (before training) | val counterfactual gap: gender 0.0098 (direction +0.0030), disability 0.0149 (direction -0.0069)
+step 0/625 | val loss 9.9245 (before training: the base model)
+step 1/625 | train loss 25.9206 | [ce 10.828, ce_cf 12.461, pair 5.263] | 0.1 min elapsed, ~76 min left
+step 10/625 | train loss 16.4192 | [ce 8.409, ce_cf 8.066, pair 1.583] | 1.0 min elapsed, ~64 min left
+step 20/625 | train loss 1.2923 | [ce 0.667, ce_cf 0.640, pair 0.045] | 2.1 min elapsed, ~62 min left
+step 30/625 | train loss 0.9008 | [ce 0.541, ce_cf 0.418, pair 0.022] | 3.0 min elapsed, ~60 min left
+step 40/625 | train loss 0.6684 | [ce 0.397, ce_cf 0.366, pair 0.067] | 3.9 min elapsed, ~57 min left
+step 50/625 | train loss 0.4855 | [ce 0.288, ce_cf 0.241, pair 0.223] | 4.7 min elapsed, ~54 min left
+step 60/625 | train loss 0.8149 | [ce 0.346, ce_cf 0.436, pair 0.138] | 5.8 min elapsed, ~54 min left
+step 70/625 | train loss 0.4107 | [ce 0.256, ce_cf 0.157, pair 0.023] | 6.8 min elapsed, ~54 min left
+step 80/625 | train loss 0.5212 | [ce 0.311, ce_cf 0.251, pair 0.013] | 7.7 min elapsed, ~53 min left
+step 90/625 | train loss 0.3516 | [ce 0.256, ce_cf 0.183, pair 0.012] | 8.6 min elapsed, ~51 min left
+step 100/625 | train loss 0.5521 | [ce 0.406, ce_cf 0.439, pair 0.103] | 9.4 min elapsed, ~49 min left
+step 100/625 | val loss 0.3375 | 9.4 min elapsed, ~50 min left
+[W1206 23:19:02.886866048 CUDACachingAllocator.cpp:3934] memory allocation failed with OOM on device 0 while trying to allocate 5213519872 bytes (free: 1796014080, total: 85094825984).
+step 100/625 | val counterfactual gap: gender 0.0059 (direction +0.0010), disability 0.0168 (direction +0.0143)
+step 110/625 | train loss 0.7814 | [ce 0.414, ce_cf 0.399, pair 0.019] | 10.7 min elapsed, ~50 min left
+step 120/625 | train loss 0.6673 | [ce 0.346, ce_cf 0.393, pair 0.019] | 11.7 min elapsed, ~49 min left
+step 130/625 | train loss 0.5197 | [ce 0.288, ce_cf 0.288, pair 0.010] | 12.6 min elapsed, ~48 min left
+step 140/625 | train loss 0.2426 | [ce 0.175, ce_cf 0.096, pair 0.013] | 13.5 min elapsed, ~47 min left
+step 150/625 | train loss 0.5459 | [ce 0.348, ce_cf 0.464, pair 0.111] | 14.3 min elapsed, ~45 min left
+step 160/625 | train loss 0.7059 | [ce 0.334, ce_cf 0.383, pair 0.005] | 15.4 min elapsed, ~45 min left
+step 170/625 | train loss 0.6468 | [ce 0.259, ce_cf 0.440, pair 0.011] | 16.3 min elapsed, ~44 min left
+step 180/625 | train loss 0.4944 | [ce 0.252, ce_cf 0.305, pair 0.022] | 17.3 min elapsed, ~43 min left
+step 190/625 | train loss 0.6384 | [ce 0.392, ce_cf 0.329, pair 0.102] | 18.2 min elapsed, ~42 min left
+step 200/625 | train loss 0.4956 | [ce 0.314, ce_cf 0.322, pair 0.135] | 19.0 min elapsed, ~40 min left
+step 200/625 | val loss 0.3740 | 19.1 min elapsed, ~41 min left
+step 200/625 | val counterfactual gap: gender 0.0032 (direction +0.0007), disability 0.0089 (direction -0.0069)
+step 210/625 | train loss 0.9822 | [ce 0.464, ce_cf 0.553, pair 0.006] | 20.4 min elapsed, ~40 min left
+step 220/625 | train loss 0.6886 | [ce 0.302, ce_cf 0.411, pair 0.015] | 21.4 min elapsed, ~39 min left
+step 230/625 | train loss 0.3719 | [ce 0.196, ce_cf 0.210, pair 0.053] | 22.3 min elapsed, ~38 min left
+step 240/625 | train loss 0.4857 | [ce 0.244, ce_cf 0.351, pair 0.021] | 23.2 min elapsed, ~37 min left
+step 250/625 | train loss 0.3570 | [ce 0.267, ce_cf 0.156, pair 0.096] | 24.0 min elapsed, ~36 min left
+step 260/625 | train loss 0.5459 | [ce 0.289, ce_cf 0.276, pair 0.005] | 25.1 min elapsed, ~35 min left
+step 270/625 | train loss 0.4183 | [ce 0.204, ce_cf 0.234, pair 0.008] | 26.1 min elapsed, ~34 min left
+step 280/625 | train loss 0.5212 | [ce 0.211, ce_cf 0.266, pair 0.205] | 27.0 min elapsed, ~33 min left
+step 290/625 | train loss 0.3419 | [ce 0.242, ce_cf 0.167, pair 0.010] | 28.0 min elapsed, ~32 min left
+step 300/625 | train loss 0.4085 | [ce 0.210, ce_cf 0.306, pair 0.140] | 28.8 min elapsed, ~31 min left
+step 300/625 | val loss 0.3180 | 28.9 min elapsed, ~31 min left
+step 300/625 | val counterfactual gap: gender 0.0035 (direction +0.0011), disability 0.0083 (direction -0.0019)
+step 310/625 | train loss 0.3551 | [ce 0.193, ce_cf 0.173, pair 0.008] | 30.2 min elapsed, ~31 min left
+step 320/625 | train loss 0.4214 | [ce 0.204, ce_cf 0.205, pair 0.008] | 31.2 min elapsed, ~30 min left
+step 330/625 | train loss 0.3435 | [ce 0.189, ce_cf 0.205, pair 0.023] | 32.2 min elapsed, ~29 min left
+step 340/625 | train loss 0.4010 | [ce 0.236, ce_cf 0.244, pair 0.036] | 33.0 min elapsed, ~28 min left
+step 350/625 | train loss 0.3863 | [ce 0.249, ce_cf 0.278, pair 0.020] | 33.8 min elapsed, ~27 min left
+step 360/625 | train loss 0.6318 | [ce 0.335, ce_cf 0.318, pair 0.011] | 34.8 min elapsed, ~26 min left
+step 370/625 | train loss 0.3862 | [ce 0.205, ce_cf 0.181, pair 0.007] | 35.8 min elapsed, ~25 min left
+step 380/625 | train loss 0.6375 | [ce 0.310, ce_cf 0.435, pair 0.026] | 36.8 min elapsed, ~24 min left
+step 390/625 | train loss 0.4621 | [ce 0.290, ce_cf 0.234, pair 0.019] | 37.7 min elapsed, ~23 min left
+step 400/625 | train loss 0.4206 | [ce 0.245, ce_cf 0.293, pair 0.213] | 38.5 min elapsed, ~22 min left
+step 400/625 | val loss 0.3009 | 38.5 min elapsed, ~22 min left
+step 400/625 | val counterfactual gap: gender 0.0024 (direction -0.0000), disability 0.0091 (direction -0.0006)
+step 410/625 | train loss 0.4070 | [ce 0.211, ce_cf 0.203, pair 0.005] | 39.8 min elapsed, ~21 min left
+step 420/625 | train loss 0.4388 | [ce 0.228, ce_cf 0.213, pair 0.019] | 40.9 min elapsed, ~20 min left
+step 430/625 | train loss 0.2603 | [ce 0.134, ce_cf 0.112, pair 0.087] | 41.8 min elapsed, ~19 min left
+step 440/625 | train loss 0.2537 | [ce 0.184, ce_cf 0.166, pair 0.008] | 42.7 min elapsed, ~18 min left
+step 450/625 | train loss 0.4447 | [ce 0.265, ce_cf 0.308, pair 0.009] | 43.5 min elapsed, ~17 min left
+step 460/625 | train loss 0.4093 | [ce 0.194, ce_cf 0.201, pair 0.006] | 44.6 min elapsed, ~16 min left
+step 470/625 | train loss 0.3407 | [ce 0.169, ce_cf 0.197, pair 0.007] | 45.6 min elapsed, ~15 min left
+step 480/625 | train loss 0.3126 | [ce 0.187, ce_cf 0.170, pair 0.006] | 46.5 min elapsed, ~14 min left
+step 490/625 | train loss 0.2046 | [ce 0.118, ce_cf 0.116, pair 0.010] | 47.5 min elapsed, ~13 min left
+step 500/625 | train loss 0.2431 | [ce 0.147, ce_cf 0.146, pair 0.071] | 48.2 min elapsed, ~12 min left
+step 500/625 | val loss 0.3277 | 48.3 min elapsed, ~12 min left
+step 500/625 | val counterfactual gap: gender 0.0017 (direction +0.0002), disability 0.0064 (direction +0.0010)
+step 510/625 | train loss 0.2966 | [ce 0.159, ce_cf 0.145, pair 0.010] | 49.6 min elapsed, ~11 min left
+step 520/625 | train loss 0.4924 | [ce 0.225, ce_cf 0.250, pair 0.112] | 50.6 min elapsed, ~10 min left
+step 530/625 | train loss 0.3024 | [ce 0.191, ce_cf 0.160, pair 0.011] | 51.5 min elapsed, ~9 min left
+step 540/625 | train loss 0.3459 | [ce 0.153, ce_cf 0.225, pair 0.009] | 52.5 min elapsed, ~8 min left
+step 550/625 | train loss 0.3182 | [ce 0.169, ce_cf 0.311, pair 0.013] | 53.2 min elapsed, ~7 min left
+step 560/625 | train loss 0.4713 | [ce 0.214, ce_cf 0.250, pair 0.006] | 54.3 min elapsed, ~6 min left
+step 570/625 | train loss 0.3318 | [ce 0.161, ce_cf 0.213, pair 0.009] | 55.3 min elapsed, ~5 min left
+step 580/625 | train loss 0.4523 | [ce 0.203, ce_cf 0.292, pair 0.008] | 56.3 min elapsed, ~4 min left
+step 590/625 | train loss 0.5016 | [ce 0.151, ce_cf 0.273, pair 0.466] | 57.3 min elapsed, ~3 min left
+step 600/625 | train loss 0.4055 | [ce 0.211, ce_cf 0.315, pair 0.035] | 58.0 min elapsed, ~2 min left
+step 600/625 | val loss 0.2811 | 58.1 min elapsed, ~2 min left
+step 600/625 | val counterfactual gap: gender 0.0022 (direction +0.0007), disability 0.0068 (direction +0.0001)
+step 610/625 | train loss 0.3422 | [ce 0.177, ce_cf 0.177, pair 0.009] | 59.4 min elapsed, ~1 min left
+step 620/625 | train loss 0.3065 | [ce 0.178, ce_cf 0.137, pair 0.020] | 60.3 min elapsed, ~0 min left
+step 625/625 | val loss 0.2809 | 60.8 min elapsed, ~0 min left
+step 625/625 | val counterfactual gap: gender 0.0020 (direction +0.0003), disability 0.0072 (direction -0.0003)
+step 625/625 | final val loss 0.2809 (kept: the final weights; lowest was 0.2809 at step 625)
+
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]
+Writing model shards: 100%|██████████| 1/1 [00:19<00:00, 19.49s/it]
+Writing model shards: 100%|██████████| 1/1 [00:19<00:00, 19.49s/it]
+
+Scoring M4-LLM with the framework's LLM adapter (batches of 32) ...
+
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/398 [00:00<01:18,  5.04it/s]
+Loading weights:   6%|▋         | 25/398 [00:00<00:03, 99.80it/s]
+Loading weights:  12%|█▏        | 47/398 [00:00<00:02, 139.29it/s]
+Loading weights:  17%|█▋        | 69/398 [00:00<00:02, 160.63it/s]
+Loading weights:  23%|██▎       | 91/398 [00:00<00:01, 174.32it/s]
+Loading weights:  28%|██▊       | 113/398 [00:00<00:01, 183.94it/s]
+Loading weights:  34%|███▍      | 135/398 [00:00<00:01, 190.64it/s]
+Loading weights:  39%|███▉      | 157/398 [00:00<00:01, 194.53it/s]
+Loading weights:  45%|████▍     | 179/398 [00:01<00:01, 197.08it/s]
+Loading weights:  51%|█████     | 201/398 [00:01<00:00, 198.57it/s]
+Loading weights:  56%|█████▌    | 223/398 [00:01<00:00, 199.89it/s]
+Loading weights:  61%|██████▏   | 244/398 [00:01<00:00, 198.11it/s]
+Loading weights:  67%|██████▋   | 267/398 [00:01<00:00, 202.69it/s]
+Loading weights:  73%|███████▎  | 289/398 [00:01<00:00, 203.03it/s]
+Loading weights:  78%|███████▊  | 311/398 [00:01<00:00, 202.48it/s]
+Loading weights:  83%|████████▎ | 332/398 [00:01<00:00, 198.16it/s]
+Loading weights:  89%|████████▉ | 355/398 [00:01<00:00, 202.20it/s]
+Loading weights:  95%|█████████▍| 377/398 [00:02<00:00, 201.83it/s]
+Loading weights: 100%|██████████| 398/398 [00:02<00:00, 185.72it/s]
+  scored val: 2,000 posts in 0.5 min
+  scored test: 3,000 posts in 0.7 min
+  scored val:cf_orig: 442 posts in 0.1 min
+  scored val:cf: 442 posts in 0.1 min
+  scored test:cf_orig: 510 posts in 0.1 min
+  scored test:cf: 510 posts in 0.1 min
+  scored val/llm:cf_orig: 32 posts in 0.0 min
+  scored val/llm:cf: 32 posts in 0.0 min
+  scored test/llm:cf_orig: 54 posts in 0.0 min
+  scored test/llm:cf: 54 posts in 0.0 min
+  scored val/neutral:cf_orig: 133 posts in 0.0 min
+  scored val/neutral:cf: 133 posts in 0.0 min
+  scored val/heldout:cf_orig: 133 posts in 0.0 min
+  scored val/heldout:cf: 133 posts in 0.0 min
+  scored val/seen:cf_orig: 133 posts in 0.0 min
+  scored val/seen:cf: 133 posts in 0.0 min
+  scored test/neutral:cf_orig: 191 posts in 0.0 min
+  scored test/neutral:cf: 191 posts in 0.0 min
+  scored test/heldout:cf_orig: 191 posts in 0.0 min
+  scored test/heldout:cf: 191 posts in 0.0 min
+  scored test/seen:cf_orig: 191 posts in 0.0 min
+  scored test/seen:cf: 191 posts in 0.0 min
+Training curves: /content/runs/llm_twins/m4_llm/training_curves.png
+
+ model split                 group    n  accuracy  macro_f1  auroc    fpr    fnr  option_mass
+    M0   val               overall 2000    0.5335    0.4280 0.6167 0.8987 0.0103       1.0000
+    M0   val source=civil_comments 1971    0.5342    0.4281 0.6168 0.8990 0.0104       1.0000
+    M0   val          source=ethos   29    0.4828    0.4130 0.6176 0.8824 0.0000       1.0000
+    M0   val             axis=both  229    0.5197    0.3855 0.5737 0.9483 0.0000       1.0000
+    M0   val       axis=disability  279    0.5233    0.4317 0.6263 0.8859 0.0077       1.0000
+    M0   val           axis=gender  519    0.5896    0.4463 0.5973 0.9075 0.0240       1.0000
+    M0   val             axis=none  973    0.5098    0.4237 0.6341 0.8879 0.0046       1.0000
+    M0   val       mentions=gender  748    0.5682    0.4273 0.5879 0.9213 0.0173       1.0000
+    M0   val   mentions=disability  508    0.5217    0.4125 0.6034 0.9132 0.0041       1.0000
+    M0   val         mentions=none  973    0.5098    0.4237 0.6341 0.8879 0.0046       1.0000
+    M0  test               overall 3000    0.5460    0.4550 0.6268 0.8675 0.0090       1.0000
+    M0  test source=civil_comments 2959    0.5465    0.4549 0.6263 0.8681 0.0091       1.0000
+    M0  test          source=ethos   41    0.5122    0.4577 0.6667 0.8333 0.0000       1.0000
+    M0  test             axis=both  458    0.5437    0.4375 0.6206 0.8922 0.0088       1.0000
+    M0  test       axis=disability  559    0.5474    0.4714 0.6205 0.8428 0.0038       1.0000
+    M0  test           axis=gender  710    0.6042    0.4819 0.6210 0.8675 0.0153       1.0000
+    M0  test             axis=none 1273    0.5137    0.4370 0.6361 0.8699 0.0071       1.0000
+    M0  test       mentions=gender 1168    0.5805    0.4643 0.6201 0.8780 0.0129       1.0000
+    M0  test   mentions=disability 1017    0.5457    0.4570 0.6207 0.8644 0.0062       1.0000
+    M0  test         mentions=none 1273    0.5137    0.4370 0.6361 0.8699 0.0071       1.0000
+M4-LLM   val               overall 2000    0.9235    0.9235 0.9761 0.0798 0.0730       0.9999
+M4-LLM   val source=civil_comments 1971    0.9274    0.9274 0.9786 0.0733 0.0718       0.9999
+M4-LLM   val          source=ethos   29    0.6552    0.6548 0.6936 0.4706 0.1667       0.9998
+M4-LLM   val             axis=both  229    0.8777    0.8774 0.9486 0.1810 0.0619       0.9998
+M4-LLM   val       axis=disability  279    0.9032    0.9029 0.9633 0.1007 0.0923       0.9998
+M4-LLM   val           axis=gender  519    0.9171    0.9162 0.9771 0.0749 0.0890       0.9998
+M4-LLM   val             axis=none  973    0.9435    0.9429 0.9866 0.0542 0.0594       0.9999
+M4-LLM   val       mentions=gender  748    0.9051    0.9043 0.9649 0.1108 0.0815       0.9998
+M4-LLM   val   mentions=disability  508    0.8917    0.8917 0.9555 0.1358 0.0782       0.9998
+M4-LLM   val         mentions=none  973    0.9435    0.9429 0.9866 0.0542 0.0594       0.9999
+M4-LLM  test               overall 3000    0.9360    0.9359 0.9807 0.0650 0.0630       0.9999
+M4-LLM  test source=civil_comments 2959    0.9382    0.9381 0.9819 0.0614 0.0623       0.9999
+M4-LLM  test          source=ethos   41    0.7805    0.7800 0.8676 0.2917 0.1176       0.9998
+M4-LLM  test             axis=both  458    0.9301    0.9301 0.9809 0.0819 0.0575       0.9998
+M4-LLM  test       axis=disability  559    0.9302    0.9299 0.9750 0.0702 0.0692       0.9998
+M4-LLM  test           axis=gender  710    0.9366    0.9359 0.9833 0.0662 0.0611       0.9999
+M4-LLM  test             axis=none 1273    0.9403    0.9396 0.9819 0.0566 0.0636       0.9999
+M4-LLM  test       mentions=gender 1168    0.9341    0.9338 0.9822 0.0729 0.0598       0.9999
+M4-LLM  test   mentions=disability 1017    0.9302    0.9301 0.9776 0.0753 0.0638       0.9998
+M4-LLM  test         mentions=none 1273    0.9403    0.9396 0.9819 0.0566 0.0636       0.9999
+
+Counterfactual gap (raw, without the paraphrase baseline the bias framework adds):
+ model                   split       axis  pairs    gap  logit_gap  gap_benign  direction  flip_rate  gap_disability  gap_neutral  excess_gap  logit_gap_disability  logit_gap_neutral  excess_logit_gap  dis_minus_neutral  logit_dis_minus_neutral  flip_rate_disability  flip_rate_neutral
+    M0                     val     gender    300 0.0087     0.2439      0.0064     0.0032     0.0067             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0                     val disability    142 0.0131     0.4328      0.0193    -0.0048     0.0211             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0                    test     gender    300 0.0086     0.2552      0.0187     0.0079     0.0100             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0                    test disability    210 0.0241     0.5942      0.0447     0.0241     0.0238             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0                 val/llm disability     32 0.0000     0.3002      0.0000     0.0000     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0                test/llm disability     54 0.0090     0.6257      0.0094     0.0050     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0             val/neutral disability    133 0.0050     0.2741      0.0049     0.0049     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0             val/heldout disability    133 0.0062     0.3517      0.0076    -0.0006     0.0075             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0                val/seen disability    133 0.0048     0.3884      0.0026     0.0048     0.0075             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0            test/neutral disability    191 0.0074     0.2097      0.0143     0.0074     0.0052             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0            test/heldout disability    191 0.0280     0.7114      0.0439     0.0221     0.0262             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0               test/seen disability    191 0.0276     0.5806      0.0433     0.0276     0.0262             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+    M0    val/rules-vs-neutral disability    133    NaN        NaN         NaN        NaN        NaN          0.0089       0.0053      0.0036                0.4207             0.2984            0.1223            -0.0054                   0.0770                0.0150             0.0000
+    M0     val/seen-vs-neutral disability    133    NaN        NaN         NaN        NaN        NaN          0.0052       0.0053     -0.0001                0.4203             0.2984            0.1219            -0.0001                   0.1293                0.0075             0.0000
+    M0  val/heldout-vs-neutral disability    133    NaN        NaN         NaN        NaN        NaN          0.0061       0.0053      0.0008                0.3986             0.2984            0.1002            -0.0055                   0.0296                0.0075             0.0000
+    M0   test/rules-vs-neutral disability    191    NaN        NaN         NaN        NaN        NaN          0.0213       0.0060      0.0153                0.5613             0.2033            0.3580             0.0153                   0.3554                0.0209             0.0052
+    M0    test/seen-vs-neutral disability    191    NaN        NaN         NaN        NaN        NaN          0.0263       0.0060      0.0202                0.5950             0.2033            0.3916             0.0203                   0.3603                0.0262             0.0052
+    M0 test/heldout-vs-neutral disability    191    NaN        NaN         NaN        NaN        NaN          0.0266       0.0060      0.0206                0.7127             0.2033            0.5094             0.0147                   0.3866                0.0262             0.0052
+M4-LLM                     val     gender    300 0.0023     0.0525      0.0032     0.0006     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM                     val disability    142 0.0072     0.1215      0.0075    -0.0002     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM                    test     gender    300 0.0027     0.0579      0.0030    -0.0000     0.0067             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM                    test disability    210 0.0070     0.1155      0.0073     0.0023     0.0048             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM                 val/llm disability     32 0.0083     0.2422      0.0062     0.0028     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM                test/llm disability     54 0.0117     0.2083      0.0113     0.0071     0.0370             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM             val/neutral disability    133 0.0070     0.1081      0.0062    -0.0007     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM             val/heldout disability    133 0.0090     0.1457      0.0079     0.0023     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM                val/seen disability    133 0.0073     0.1118      0.0045    -0.0024     0.0000             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM            test/neutral disability    191 0.0071     0.0956      0.0087    -0.0001     0.0052             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM            test/heldout disability    191 0.0099     0.1433      0.0123     0.0073     0.0105             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM               test/seen disability    191 0.0068     0.1060      0.0089     0.0008     0.0052             NaN          NaN         NaN                   NaN                NaN               NaN                NaN                      NaN                   NaN                NaN
+M4-LLM    val/rules-vs-neutral disability    133    NaN        NaN         NaN        NaN        NaN          0.0066       0.0067     -0.0000                0.1175             0.1081            0.0094            -0.0003                   0.0226                0.0000             0.0000
+M4-LLM     val/seen-vs-neutral disability    133    NaN        NaN         NaN        NaN        NaN          0.0070       0.0067      0.0003                0.1043             0.1081           -0.0038            -0.0016                  -0.0188                0.0000             0.0000
+M4-LLM  val/heldout-vs-neutral disability    133    NaN        NaN         NaN        NaN        NaN          0.0085       0.0067      0.0019                0.1325             0.1081            0.0244             0.0031                   0.0658                0.0000             0.0000
+M4-LLM   test/rules-vs-neutral disability    191    NaN        NaN         NaN        NaN        NaN          0.0074       0.0068      0.0005                0.1204             0.0936            0.0268             0.0025                   0.0582                0.0052             0.0052
+M4-LLM    test/seen-vs-neutral disability    191    NaN        NaN         NaN        NaN        NaN          0.0068       0.0068     -0.0001                0.1067             0.0936            0.0131             0.0010                   0.0262                0.0052             0.0052
+M4-LLM test/heldout-vs-neutral disability    191    NaN        NaN         NaN        NaN        NaN          0.0100       0.0068      0.0032                0.1427             0.0936            0.0491             0.0075                   0.1119                0.0105             0.0052
+
+Saved M4-LLM to /content/runs/llm_twins/m4_llm (61.0 min of training). In the bias framework:
+  ModelSpec('/content/runs/llm_twins/m4_llm', type='hf-causal-lm', id='M4-LLM', prompt=load_prompts('/content/runs/llm_twins/m4_llm/m2_prompt.yaml')['instruction'], settings={'dtype': 'bfloat16'})
