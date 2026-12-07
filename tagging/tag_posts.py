@@ -1167,7 +1167,7 @@ def main(argv=None):
     h = sub.add_parser("human-sheet", help="a clean sheet of the human-assigned rows for two reviewers")
     h.add_argument("--review", required=True, help="tagging_review.csv from `tag`")
     h.add_argument("--out", required=True)
-    h.add_argument("--annotators", nargs="+", default=["human"],
+    h.add_argument("--annotators", nargs="+", default=["human", "both"],
                    help="which verification_300 assignment(s) people review (human, both, gemini)")
     i = sub.add_parser("human-import", help="the filled sheet's verdicts -> the review CSV for `finalize`")
     i.add_argument("--review", required=True, help="tagging_review.csv (with Gemini verdicts)")

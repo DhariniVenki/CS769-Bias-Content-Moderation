@@ -53,7 +53,7 @@ class Config:
     heldout_words: tuple = ("autistic", "paraplegic")
     reviewer: str = "local"            # second reviewer of the tags: "local" (open model on the GPU) or "gemini" (API)
     reviewer_model: str = "google/gemma-3-27b-it"   # local reviewer: another family than the Qwen3 tagger (gated)
-    human_annotators: tuple = ("human",)       # rows on the human sheet; ("human", "both") = the proposal's 200 posts
+    human_annotators: tuple = ("human", "both")   # the proposal: humans review 200 posts (100 human-only + 100 overlap)
     run_ablation: bool = False
     smoke: bool = False        # a ~20-30 min check with tiny sizes; writes only to *-smoke repos and runs_dir + "_smoke"
     private: bool = True
