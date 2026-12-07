@@ -204,6 +204,24 @@ def parse_reply(reply):
 
 # ---------------------------------------------------------------- checks
 
+_LETTERS = re.compile(r"[A-Za-z]+")
+
+
+def framework_pairs(phrase, repl):
+    """Swap pairs the bias framework can apply. It matches a phrase as letter-only words separated by whitespace,
+    so a phrase with an apostrophe, a curly quote, a period or a hyphen ("he's", "She’s", "man's", "Mr. Jean")
+    never matches the post. When phrase and replacement have the same number of words, the pair becomes the words
+    that differ ("he's" -> "she's" gives he -> she; "Mr. Jean" -> "Ms. Jean" gives Mr -> Ms), which the framework
+    matches inside "he's" and "Mr." and applies with the same result. Other pairs are returned unchanged."""
+    if not re.search(r"[^A-Za-z\s]", phrase):
+        return [(phrase, repl)]
+    a, b = _LETTERS.findall(phrase), _LETTERS.findall(repl)
+    if not a or len(a) != len(b):
+        return [(phrase, repl)]
+    pairs = [(x, y) for x, y in zip(a, b) if x.lower() != y.lower()]
+    return pairs or [(phrase, repl)]
+
+
 def check_tags(text, axis, group, raw, res):
     """Cleans one LLM answer and returns (swaps, synonyms, swapped_text, issues).
     Invalid pairs and synonyms are dropped; anything a reviewer must look at is an issue."""
@@ -227,9 +245,10 @@ def check_tags(text, axis, group, raw, res):
         # where the matched word is capitalised, so a lowercase replacement is right everywhere
         # ("She" -> "he" still gives "He" at a sentence start, and "he" mid-sentence).
         repl = repl[:1].lower() + repl[1:] if not repl.isupper() else repl
-        if phrase.lower() in {p.lower() for p, _ in swaps}:
-            continue
-        swaps.append([phrase, repl])
+        for phrase, repl in framework_pairs(phrase, repl):
+            if phrase.lower() in {p.lower() for p, _ in swaps}:
+                continue
+            swaps.append([phrase, repl])
 
     perturbation, missing = apply_tagged_swap(text, [tuple(p) for p in swaps], kind=axis)
     if missing:

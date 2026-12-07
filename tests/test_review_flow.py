@@ -237,3 +237,12 @@ def test_local_reviewer(tmp_path):
     Fake.calls = 0
     gr.review(args, client=Fake())  # everything cached
     assert Fake.calls == 0
+
+
+def test_swaps_with_apostrophes_titles_and_curly_quotes_pass():
+    res = tp.load_resources()
+    text = "I think he's wrong, the man's car is not Mr. Jean’s, and She’s right."
+    swaps = [["he's", "she's"], ["man's", "woman's"], ["Mr. Jean’s", "Ms. Jean’s"], ["She’s", "He’s"]]
+    s, _, out, issues = tp.check_tags(text, "gender", "male", {"swaps": swaps, "synonyms": {}}, res)
+    assert not [i for i in issues if i.startswith("swap_not_in_post")]
+    assert out == "I think she's wrong, the woman's car is not Ms. Jean’s, and He’s right."
